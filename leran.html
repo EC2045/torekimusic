@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>楽譜の読み方レッスン | 東暦音楽</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #192630; background: #f7f5ef; }
+    body { margin: 0; line-height: 1.75; }
+    main { width: min(48rem, calc(100% - 2.5rem)); margin: clamp(2rem, 7vw, 4rem) auto; }
+    h1 { font-size: clamp(1.85rem, 7vw, 3.4rem); line-height: 1.15; margin: .75rem 0; }
+    h2 { font-size: clamp(1.25rem, 4vw, 1.6rem); margin: 0 0 .65rem; }
+    h3 { font-size: 1.05rem; margin: 0; }
+    a { color: #15574e; text-underline-offset: .22em; }
+    nav { margin: 1.5rem 0; padding: 1.15rem; border: 1px solid #bdcfca; border-radius: .5rem; background: #edf2ed; }
+    nav ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); column-gap: 2.25rem; row-gap: .25rem; margin: 0; padding-left: 1.5rem; }
+    section { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #cbd3cd; scroll-margin: 1rem; }
+    .score-scroll { overflow-x: auto; padding: .5rem; border: 1px solid #c1ccc6; border-radius: .5rem; background: white; }
+    .score { display: grid; grid-auto-columns: max-content; grid-auto-rows: minmax(100px, auto); gap: .35rem; width: max-content; }
+    .track { align-self: start; padding: 2rem .5rem 0; }
+    .step { display: flex; min-width: 3.4rem; }
+    .arrow { display: grid; place-items: center; height: 80px; padding-right: .35rem; color: #526a67; }
+    .box { display: grid; grid-template-rows: 80px auto; justify-items: center; }
+    .symbol { display: flex; align-items: center; justify-content: center; }
+    .symbol svg { display: block; height: 76px; width: auto; }
+    .chord { align-self: center; border: 1.5px solid; border-radius: 50%; padding-inline: .35rem; }
+    .rest { font: 24px Georgia, serif; min-width: 3rem; text-align: center; }
+    .quiz { margin-top: 1rem; padding: 1rem; border-radius: .5rem; background: #edf2ed; }
+    .quiz > p { margin: .25rem 0 .75rem; }
+    details { margin-top: .75rem; }
+    summary { cursor: pointer; color: #15574e; font-weight: 700; }
+    details p { margin: .65rem 0 0; }
+    .lesson-nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem 1rem; margin-top: .85rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="index.html">← 東暦音楽トップ</a>
+      <h1>楽譜の読み方レッスン</h1>
+      <p>基本音から2つの旋律まで、10のレッスンで楽譜を読みます。各レッスンには例題と練習があります。</p>
+    </header>
+    <nav aria-labelledby="lesson-list">
+      <h2 id="lesson-list">レッスン一覧</h2>
+      <ol>
+        <li><a href="#lesson-1">基本音を読む</a></li>
+        <li><a href="#lesson-2">横線でオクターブを読む</a></li>
+        <li><a href="#lesson-3">縦線でハフターブを読む</a></li>
+        <li><a href="#lesson-4">横線と縦線を一緒に読む</a></li>
+        <li><a href="#lesson-5">弧で通常変化を読む</a></li>
+        <li><a href="#lesson-6">山形と谷形でソフト変化を読む</a></li>
+        <li><a href="#lesson-7">拍の長さを読む</a></li>
+        <li><a href="#lesson-8">休符を読む</a></li>
+        <li><a href="#lesson-9">楕円で和音を読む</a></li>
+        <li><a href="#lesson-10">2つの旋律を一緒に読む</a></li>
+      </ol>
+    </nav>
+
+    <section id="lesson-1" aria-labelledby="lesson-1-title">
+      <h2 id="lesson-1-title">1. 基本音を読む</h2>
+      <p>真ん中の丸が A。B〜F はそのまま文字で読みます。矢印に沿って左から右へ進みます。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。丸。B。C"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>左から順に、何の音が並んでいる？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。F。丸。D"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">F</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></span></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>F → A → D。真ん中の丸が A です。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-list">レッスン一覧</a>
+        <a href="#lesson-2">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-2" aria-labelledby="lesson-2-title">
+      <h2 id="lesson-2-title">2. 横線でオクターブを読む</h2>
+      <p>横線の本数に 1 を足すとオクターブ番号になります。横線なしは第1、1本は第2、2本は第3オクターブです。入力では音名の右に番号を書きます。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。C。C、横線1本。C、横線2本"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 5 46 H 57"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>この D は第何オクターブ？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。D、横線3本"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 5 46 H 57"/><path d="M 5 49 H 57"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>第4オクターブ。横線3本に 1 を足すので D4 です。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-1">前のレッスン</a>
+        <a href="#lesson-3">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-3" aria-labelledby="lesson-3-title">
+      <h2 id="lesson-3-title">3. 縦線でハフターブを読む</h2>
+      <p>縦線の本数に 1 を足すとハフターブ番号になります。縦線が2本なら第3ハフターブ。入力では音名の左に番号を書きます。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。B。B、縦線1本。B、縦線2本"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 31 23 V 43"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 27.5 23 V 78"/><path d="M 34.5 23 V 78"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>この F は第何ハフターブ？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。F、縦線2本"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 27.5 23 V 78"/><path d="M 34.5 23 V 78"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">F</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>第3ハフターブ。縦線が2本なので 3F です。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-2">前のレッスン</a>
+        <a href="#lesson-4">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-4" aria-labelledby="lesson-4-title">
+      <h2 id="lesson-4-title">4. 横線と縦線を一緒に読む</h2>
+      <p>縦線と横線が両方あれば、それぞれを数えます。例は縦1本で第2ハフターブ、横2本で第3オクターブなので 2C3 です。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。C、横線2本、縦線1本"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 5 46 H 57"/><path d="M 31 23 V 43"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>この音を入力欄に書くと？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。D、横線1本、縦線2本"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 27.5 23 V 78"/><path d="M 34.5 23 V 78"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>3D2。縦2本で第3ハフターブ、横1本で第2オクターブです。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-3">前のレッスン</a>
+        <a href="#lesson-5">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-5" aria-labelledby="lesson-5-title">
+      <h2 id="lesson-5-title">5. 弧で通常変化を読む</h2>
+      <p>上にふくらむ弧は #、下にふくらむ弧は b です。# は基本音に 1 Hz を足し、b は 1 Hz を引きます。そのあとにハフターブとオクターブの倍率をかけます。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。D、上にふくらむ弧。D、下にふくらむ弧"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 6 42 Q 31 0 56 42"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 6 66 Q 31 99 56 66"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>通常変化は # と b のどちら？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。E、横線1本、縦線1本、下にふくらむ弧"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 31 23 V 43"/><path d="M 6 66 Q 31 99 56 66"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">E</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>b。下にふくらむ弧があるので、基本音から 1 Hz 引いてから倍率をかけます。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-4">前のレッスン</a>
+        <a href="#lesson-6">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-6" aria-labelledby="lesson-6-title">
+      <h2 id="lesson-6-title">6. 山形と谷形でソフト変化を読む</h2>
+      <p>山形（∧）は g、谷形（∨）は p。ハフターブとオクターブの倍率をかけたあとの周波数に、g は 1 Hz を足し、p は 1 Hz を引きます。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。C、山形。C、谷形"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 1 32 L 31 4 L 61 32"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 1 73 L 31 97 L 61 73"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>それぞれの音に付いたソフト変化は？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。丸、横線2本、縦線1本、上にふくらむ弧、山形。B、下にふくらむ弧、谷形"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 5 46 H 57"/><path d="M 31 23 V 43"/><path d="M 6 42 Q 31 0 56 42"/><path d="M 1 32 L 31 4 L 61 32"/></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 6 66 Q 31 99 56 66"/><path d="M 1 73 L 31 97 L 61 73"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>左は g、右は p。弧は通常変化で、左に #、右に b も付いています。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-5">前のレッスン</a>
+        <a href="#lesson-7">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-7" aria-labelledby="lesson-7-title">
+      <h2 id="lesson-7-title">7. 拍の長さを読む</h2>
+      <p>記号の下の「2 拍」「0.5 拍」などは音の長さです。数字がない音は1拍です。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。B。C、下に 2 拍と表示。D、下に 0.5 拍と表示"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span><small>2 拍</small></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span><small>0.5 拍</small></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>この3つの音は合計何拍？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。丸、下に 0.5 拍と表示。B、下に 0.5 拍と表示。C、下に 2 拍と表示"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></span><small>0.5 拍</small></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span><small>0.5 拍</small></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span><small>2 拍</small></span></span></div></div>
+        <details><summary>答えを見る</summary><p>3拍。0.5 ＋ 0.5 ＋ 2 ＝ 3 です。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-6">前のレッスン</a>
+        <a href="#lesson-8">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-8" aria-labelledby="lesson-8-title">
+      <h2 id="lesson-8-title">8. 休符を読む</h2>
+      <p>R は音を鳴らさずに待つ休符です。例では A の次に2拍休んで B が鳴ります。数字のない R は1拍休みます。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。丸。R、下に 2 拍と表示。B"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><span class="rest">R</span></span><small>2 拍</small></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>C が1拍目に鳴り始めるとき、D は何拍目から？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。C、下に 2 拍と表示。R。D"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span><small>2 拍</small></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><span class="rest">R</span></span></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>4拍目。C が1〜2拍目、休符が3拍目、D が4拍目です。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-7">前のレッスン</a>
+        <a href="#lesson-9">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-9" aria-labelledby="lesson-9-title">
+      <h2 id="lesson-9-title">9. 楕円で和音を読む</h2>
+      <p>一つの楕円の中にある音は、同じ拍から鳴る和音です。例では A・C・E を同時に2拍鳴らし、その次に F が鳴ります。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。楕円の中に 丸 と C と E、下に 2 拍と表示。F"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol chord"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">E</text></svg></span><small>2 拍</small></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">F</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>同時に鳴る音はどれとどれ？ 何拍鳴る？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。B、縦線1本。楕円の中に C、縦線1本 と D、横線1本、下に 0.5 拍と表示"><div class="score" aria-hidden="true"><span class="step" style="grid-row:1;grid-column:1"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 31 23 V 43"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:2"><span class="arrow">→</span><span class="box"><span class="symbol chord"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 31 23 V 43"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span><small>0.5 拍</small></span></span></div></div>
+        <details><summary>答えを見る</summary><p>2C と D2 が同時に0.5拍鳴ります。2B はその前に1拍鳴ります。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-8">前のレッスン</a>
+        <a href="#lesson-10">次のレッスン →</a>
+      </div>
+    </section>
+
+    <section id="lesson-10" aria-labelledby="lesson-10-title">
+      <h2 id="lesson-10-title">10. 2つの旋律を一緒に読む</h2>
+      <p>上下で同じ列にある記号は同じ拍から始まります。例では2拍目に、旋律1の B と旋律2の C・E の和音が一緒に始まります。長い音は次の列に入っても続きます。</p>
+      <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。開始 1 拍目、丸。開始 2 拍目、B。開始 3 拍目、C、下に 2 拍と表示。旋律2。開始 1 拍目、R。開始 2 拍目、楕円の中に C と E、下に 2 拍と表示。開始 4 拍目、F"><div class="score" aria-hidden="true"><span class="track" style="grid-row:1">旋律1</span><span class="step" style="grid-row:1;grid-column:2"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></span></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg></span></span></span><span class="step" style="grid-row:1;grid-column:4"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span><small>2 拍</small></span></span><span class="track" style="grid-row:2">旋律2</span><span class="step" style="grid-row:2;grid-column:2"><span class="box"><span class="symbol"><span class="rest">R</span></span></span></span><span class="step" style="grid-row:2;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol chord"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">E</text></svg></span><small>2 拍</small></span></span><span class="step" style="grid-row:2;grid-column:5"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">F</text></svg></span></span></span></div></div>
+      <div class="quiz">
+        <h3>練習</h3>
+        <p>3拍目にどんな音が一緒に始まる？</p>
+        <div class="score-scroll" tabindex="0" role="region" aria-label="旋律1。開始 1 拍目、丸、横線2本、縦線1本、上にふくらむ弧、山形。開始 2 拍目、R。開始 3 拍目、D、下に 2 拍と表示。旋律2。開始 1 拍目、楕円の中に B と D、下に 2 拍と表示。開始 3 拍目、C、横線1本、縦線2本、谷形。開始 4 拍目、F"><div class="score" aria-hidden="true"><span class="track" style="grid-row:1">旋律1</span><span class="step" style="grid-row:1;grid-column:2"><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 5 46 H 57"/><path d="M 31 23 V 43"/><path d="M 6 42 Q 31 0 56 42"/><path d="M 1 32 L 31 4 L 61 32"/></g><circle cx="31" cy="55" r="8" fill="white" stroke="currentColor" stroke-width="1.5"/></svg></span></span></span><span class="step" style="grid-row:1;grid-column:3"><span class="arrow">→</span><span class="box"><span class="symbol"><span class="rest">R</span></span></span></span><span class="step" style="grid-row:1;grid-column:4"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span><small>2 拍</small></span></span><span class="track" style="grid-row:2">旋律2</span><span class="step" style="grid-row:2;grid-column:2"><span class="box"><span class="symbol chord"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">B</text></svg><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">D</text></svg></span><small>2 拍</small></span></span><span class="step" style="grid-row:2;grid-column:4"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"><path d="M 5 43 H 57"/><path d="M 27.5 23 V 78"/><path d="M 34.5 23 V 78"/><path d="M 1 73 L 31 97 L 61 73"/></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">C</text></svg></span></span></span><span class="step" style="grid-row:2;grid-column:5"><span class="arrow">→</span><span class="box"><span class="symbol"><svg viewBox="0 0 62 100" width="62" height="100" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.4"></g><text x="31" y="55" dy=".34em" text-anchor="middle" font-size="24">F</text></svg></span></span></span></div></div>
+        <details><summary>答えを見る</summary><p>旋律1は D を2拍、旋律2は 3C2p を1拍鳴らします。3C2p は縦2本・横1本・谷形です。</p></details>
+      </div>
+      <div class="lesson-nav">
+        <a href="#lesson-9">前のレッスン</a>
+        <a href="editor.html">エディターで練習する →</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
