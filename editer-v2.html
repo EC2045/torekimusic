@@ -90,13 +90,15 @@
   .score .chord { flex-wrap: nowrap; padding-inline: .45rem; }
   .rest-cell { min-width: 52px; min-height: 102px; padding: 0; border: 0; font: 24px Georgia, serif; }
   .beats { padding-bottom: .3rem; }
-  .insert-cell { align-self: center; min-width: 35px; padding: .28rem; border: 1px dashed #a8bdb2; color: var(--accent); }
-  .end { font-size: .86rem; white-space: nowrap; }
+  .insert-cell { align-self: stretch; min-width: 28px; padding: .25rem; border: 0; color: var(--accent); background: transparent; cursor: crosshair; }
+  .insert-cell:hover, .insert-cell:focus-visible { background: #e0f0e8; }
+  .insert-cell.end { min-height: 102px; min-width: 120px; text-align: left; padding-inline: .65rem; border: 1px dashed #a8bdb2; border-radius: 8px; font-size: .84rem; }
+  .score-step .arrow { flex: 0 0 28px; }
   .mode-horizontal .note-cell, .mode-vertical .note-cell { touch-action: none; cursor: crosshair; user-select: none; }
   .mode-erase .note-cell { cursor: crosshair; }
   .line-hit { pointer-events: none; }
   .mode-erase .line-hit { pointer-events: stroke; }
-  .stroke-preview { stroke: #268f78; stroke-width: 2; stroke-dasharray: 3 3; pointer-events: none; }
+  .note-cell.line-preview { background: #c5e7dc; }
   .inspector { margin-top: .75rem; padding: .65rem; border-radius: 9px; background: #edf4ef; }
   .inspector .tool-row { margin-top: .45rem; }
   [hidden] { display: none !important; }
@@ -130,6 +132,12 @@
         <button type="button" id="redo">やり直す</button>
         <button type="button" id="twinkle">きらきら星を読み込む</button>
       </div>
+      <div class="tool-row" id="line-options" aria-label="線の操作" hidden>
+        <button type="button" data-line-count="1" aria-pressed="true">1本</button>
+        <button type="button" data-line-count="2" aria-pressed="false">2本</button>
+        <button type="button" data-line-direction="1" aria-label="線を足す" aria-pressed="true">＋</button>
+        <button type="button" data-line-direction="-1" aria-label="線を減らす" aria-pressed="false">−</button>
+      </div>
       <p id="tool-help"></p>
       <div class="pitch-palette tool-row" id="pitch-palette" aria-label="追加する音名"></div>
     </div>
@@ -141,6 +149,7 @@
       <div id="score" class="score">
         <div id="score-1" class="score-track" role="group" aria-label="旋律1"></div>
         <div id="score-2" class="score-track" role="group" aria-label="旋律2"></div>
+        <div id="score-3" class="score-track" role="group" aria-label="旋律3"></div>
       </div>
     </div>
     <div id="inspector" class="inspector" hidden>
@@ -183,7 +192,9 @@
     <div class="row">
       <label><input id="track-1-enabled" type="checkbox" checked> 旋律1を再生</label>
       <label><input id="track-2-enabled" type="checkbox" checked> 旋律2を再生</label>
+      <label><input id="track-3-enabled" type="checkbox" checked> 旋律3を再生</label>
       <label>旋律2の音量 <input id="track-2-volume" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+      <label>旋律3の音量 <input id="track-3-volume" type="range" min="0" max="1" step="0.05" value="0.5"></label>
     </div>
     <div class="row">
       <button id="download-wav">音楽をダウンロード（WAV）</button>
@@ -556,7 +567,7 @@ function scheduleParts(sound, parts, bpm, start, accompaniment, onEvent) {
   const secondsPerBeat = 60 / bpm;
   const volume = sound.volume;
   parts.forEach((events, part) => {
-    sound.volume = volume * (part === 0 ? 1 : accompaniment);
+    sound.volume = volume * accompaniment[part];
     let trackEnd = start;
     for (const event of events) {
       const time = start + event.beat * secondsPerBeat;
@@ -606,7 +617,7 @@ function currentPerformance() {
     throw Error('音符を置いて、再生する旋律を有効にしてください');
   }
   if (!Number.isFinite(bpm) || bpm < 20 || bpm > 300) throw Error('BPMは20〜300');
-  const accompaniment = Number($('track-2-volume').value);
+  const accompaniment = [1, Number($('track-2-volume').value), Number($('track-3-volume').value)];
   return { parts, bpm, accompaniment };
 }
 
@@ -706,7 +717,7 @@ function scorePng({ parts, title, details, bpm }) {
   if (!pen) return Promise.reject(Error('このブラウザでは画像を作れません'));
   const smallFont = '12px system-ui, sans-serif';
   pen.font = smallFont;
-  const rows = parts.some((events, i) => i === 1 && events.length) ? parts : parts.slice(0, 1);
+  const rows = parts.slice(0, parts.findLastIndex(events => events.length) + 1);
   const byBeat = new Map();
   rows.forEach((events, part) => {
     for (const event of events) {
@@ -727,7 +738,7 @@ function scorePng({ parts, title, details, bpm }) {
   const eventSpan = event => {
     const notes = event.ns.reduce((width, n) => width + noteSpan(n), 0);
     const symbol = event.ns.length ? notes + (event.chord ? 20 : 0) : 46;
-    const beats = event.d === 1 ? 0 : pen.measureText(event.d + ' 拍').width + 8;
+    const beats = event.d === 1 ? 0 : pen.measureText(String(event.d)).width + 8;
     return Math.max(symbol, beats) + (event.index ? 24 : 0);
   };
   const columns = [...byBeat.values()].sort((a, b) => a.beat - b.beat).map(column => ({
@@ -848,7 +859,7 @@ function scorePng({ parts, title, details, bpm }) {
     if (event.d !== 1) {
       pen.font = smallFont;
       pen.fillStyle = '#425b65';
-      pen.fillText(event.d + ' 拍', middle, top + (details ? 124 : 110));
+      pen.fillText(String(event.d), middle, top + (details ? 124 : 110));
     }
     pen.font = smallFont;
     return start + eventSpan(event);
@@ -945,25 +956,28 @@ $('copy-score').onclick = async () => {
   }
 };
 
-const tracks = [1, 2].map(number => ({
+const tracks = [1, 2, 3].map(number => ({
   score: $('score-' + number), enabled: $('track-' + number + '-enabled')
 }));
-const scoreParts = [[], []];
+const scoreParts = tracks.map(() => []);
 const undoStack = [];
 const redoStack = [];
 const modes = {
   select: '音符や休符を選ぶと、その枠の設定が表示されます。',
-  note: 'A〜Fを選び、楽譜の「＋」を押すと音符を置けます。',
-  horizontal: '音符の上を横にドラッグ。選択した音符に Enter でも1本足せます。',
-  vertical: '音符の上を縦にドラッグ。選択した音符に Enter でも1本足せます。',
+  note: 'A〜Fを選び、置きたい旋律の空き枠や矢印を押します。',
+  horizontal: '音符を押すか、複数の音符をなぞって横線を変えます。',
+  vertical: '音符を押すか、複数の音符をなぞって縦線を変えます。',
   erase: '消したい線をタップするか、音符を選んで「−横線」「−縦線」を押します。',
-  rest: '楽譜の「＋」を押して休符を置きます。',
-  chord: 'A〜Fを選び、「＋」で和音を置くか、音符を押して構成音を足します。'
+  rest: '旋律の空き枠や矢印を押して休符を置きます。',
+  chord: 'A〜Fを選び、空き枠に音符を置くか、音符を押して構成音を足します。'
 };
 const modeKeys = { v: 'select', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
 const insertionModes = ['note', 'rest', 'chord'];
 let tool = 'note';
 let pitch = 'C';
+let lineCount = 1;
+let lineDirection = 1;
+const lineTools = ['horizontal', 'vertical'];
 let selection;
 let stroke;
 let demoLoaded = false;
@@ -1034,9 +1048,9 @@ function adjustLine(axis, delta) {
   const sound = currentTone();
   if (!sound) return;
   const field = axis === 'horizontal' ? 'o' : 'h';
-  const value = sound[field] + delta;
-  if (value < 1 || value > 12) {
-    status(value < 1 ? 'この線はありません' : '線は11本までです');
+  const value = Math.max(1, Math.min(12, sound[field] + delta));
+  if (value === sound[field]) {
+    status(value === 1 ? 'この線はありません' : '線は11本までです');
     return;
   }
   editTone({ [field]: value });
@@ -1090,7 +1104,8 @@ function insertionButton(part, index, end = false) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'insert-cell' + (end ? ' end' : '');
-  button.textContent = end ? '+ 追加' : '+';
+  button.textContent = end ? 'ここに置く' : index ? '→' : '';
+  button.title = end ? '末尾に置く' : 'この位置に挿入';
   const kind = tool === 'rest' ? '休符' : '音符';
   button.setAttribute('aria-label', '旋律' + (part + 1) + (end ? 'の末尾' : 'の' + (index + 1) + '番目の手前') + 'に' + kind + 'を追加');
   button.onclick = () => {
@@ -1128,6 +1143,7 @@ function toneButton(event, tone) {
   }
   button.onclick = click => {
     choose(at);
+    if (n && lineTools.includes(tool) && click.detail === 0) adjustLine(tool, lineCount * lineDirection);
     if (tool === 'erase' && click.target.dataset.line) adjustLine(click.target.dataset.line, -1);
     if (tool === 'chord') {
       if (event.ns.length >= 8) return status('和音は8音までです');
@@ -1168,7 +1184,7 @@ function drawEvent(event, column) {
   if (event.d !== 1) {
     const beats = document.createElement('small');
     beats.className = 'beats';
-    beats.textContent = event.d + ' 拍';
+    beats.textContent = String(event.d);
     item.append(beats);
   }
   step.append(item);
@@ -1185,7 +1201,7 @@ function render() {
   const columns = new Map(starts.map((beat, index) => [beat, index + 2]));
   score.className = 'score mode-' + tool;
   score.classList.toggle('show-details', $('score-details').checked);
-  score.style.gridTemplateColumns = 'max-content repeat(' + (starts.length + 1) + ', max-content)';
+  score.style.gridTemplateColumns = ['max-content', ...starts.map(() => 'max-content'), 'minmax(120px, 1fr)'].join(' ');
   tracks.forEach((track, part) => {
     const events = parts[part];
     const heading = document.createElement('h3');
@@ -1198,7 +1214,7 @@ function render() {
     heading.append(total);
     const end = insertionButton(part, events.length, true);
     end.style.gridRow = part + 1;
-    end.style.gridColumn = starts.length + 2;
+    end.style.gridColumn = (last ? columns.get(beatKey(last)) + 1 : 2) + ' / -1';
     track.score.replaceChildren(heading, ...events.map(event => drawEvent(event, columns.get(beatKey(event)))), end);
   });
   document.querySelectorAll('[data-tool]').forEach(button => {
@@ -1206,6 +1222,7 @@ function render() {
   });
   $('tool-help').textContent = modes[tool];
   $('pitch-palette').hidden = !['note', 'chord'].includes(tool);
+  $('line-options').hidden = !lineTools.includes(tool);
   $('undo').disabled = !undoStack.length;
   $('redo').disabled = !redoStack.length;
   $('checkchord').disabled = !parts.some(events => events.some(event => event.ns.length > 1));
@@ -1218,56 +1235,67 @@ function render() {
 }
 
 function startStroke(event) {
-  if (!['horizontal', 'vertical'].includes(tool) || !event.isPrimary || event.button !== 0 || stroke) return;
+  if (!lineTools.includes(tool) || !event.isPrimary || event.button !== 0 || stroke) return;
   const button = event.currentTarget;
   const { part, index, tone } = button.dataset;
   choose({ part: Number(part), index: Number(index), tone: Number(tone) });
   button.focus({ preventScroll: true });
-  const svg = button.querySelector('svg');
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  line.setAttribute('class', 'stroke-preview');
-  const bounds = svg.getBoundingClientRect();
-  const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-  stroke = { button, pointer: event.pointerId, tool, svg, line, point, bounds, moved: false };
+  stroke = {
+    button, pointer: event.pointerId, field: tool === 'horizontal' ? 'o' : 'h',
+    delta: lineCount * lineDirection, targets: new Set(),
+    x: event.clientX, y: event.clientY
+  };
+  markTone(button);
   button.setPointerCapture(event.pointerId);
+}
+
+function markTone(button) {
+  if (!button || stroke.targets.has(button)) return;
+  stroke.targets.add(button);
+  button.classList.add('line-preview');
 }
 
 function finishStroke() {
   if (!stroke) return;
-  const { button, pointer, line } = stroke;
+  const { button, pointer, targets } = stroke;
   stroke = undefined;
-  line.remove();
+  for (const target of targets) target.classList.remove('line-preview');
   if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
 }
 
 function updateStroke(event) {
   if (!stroke || event.pointerId !== stroke.pointer) return;
-  const { svg, line, point, bounds } = stroke;
-  const horizontal = stroke.tool === 'horizontal';
-  const x = event.clientX - bounds.left;
-  const y = event.clientY - bounds.top;
-  const length = horizontal ? Math.abs(x - point.x) : Math.abs(y - point.y);
-  const drift = horizontal ? Math.abs(y - point.y) : Math.abs(x - point.x);
-  stroke.moved = length >= 9 && length >= drift * .7;
-  if (!stroke.moved) {
-    line.remove();
-    return;
+  const dx = event.clientX - stroke.x;
+  const dy = event.clientY - stroke.y;
+  const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
+  for (let i = 1; i <= samples; i++) {
+    const hit = document.elementFromPoint(stroke.x + dx * i / samples, stroke.y + dy * i / samples);
+    markTone(hit?.closest('#score .note-cell'));
   }
-  line.setAttribute('x1', point.x);
-  line.setAttribute('y1', point.y);
-  line.setAttribute('x2', horizontal ? x : point.x);
-  line.setAttribute('y2', horizontal ? point.y : y);
-  if (!line.parentNode) svg.append(line);
+  stroke.x = event.clientX;
+  stroke.y = event.clientY;
 }
 
 $('score').addEventListener('pointermove', updateStroke);
-
 $('score').addEventListener('pointerup', event => {
-  if (!stroke || event.pointerId !== stroke.pointer) return;
+  if (event.pointerId !== stroke?.pointer) return;
   updateStroke(event);
-  const { moved, tool: axis } = stroke;
+  const { targets, field, delta } = stroke;
   finishStroke();
-  if (moved) adjustLine(axis, 1);
+  const changes = Array.from(targets, target => {
+    const { part, index, tone } = target.dataset;
+    const sounds = scoreParts[part][index].ns;
+    const current = sounds[tone];
+    const value = Math.max(1, Math.min(12, current[field] + delta));
+    return { sounds, tone, current, value };
+  }).filter(({ current, value }) => value !== current[field]);
+  if (!changes.length) return;
+  changeScore(() => {
+    for (const { sounds, tone, current, value } of changes) {
+      const { h, n, o, a, t } = { ...current, [field]: value };
+      sounds[tone] = note((h > 1 ? h : '') + n + (o > 1 ? o : '') + a + t);
+    }
+  });
 });
 
 for (const type of ['pointercancel', 'lostpointercapture']) {
@@ -1287,6 +1315,17 @@ function removeEvent() {
 for (const button of document.querySelectorAll('[data-tool]')) {
   button.onclick = () => setTool(button.dataset.tool);
 }
+for (const button of document.querySelectorAll('#line-options button')) {
+  button.onclick = () => {
+    if (button.dataset.lineCount) lineCount = Number(button.dataset.lineCount);
+    else lineDirection = Number(button.dataset.lineDirection);
+    for (const control of $('line-options').querySelectorAll('button')) {
+      const selected = Number(control.dataset.lineCount) === lineCount ||
+        Number(control.dataset.lineDirection) === lineDirection;
+      control.setAttribute('aria-pressed', String(selected));
+    }
+  };
+}
 for (const n of Object.keys(bases)) {
   $('pitch-name').add(new Option(n, n));
   const button = document.createElement('button');
@@ -1300,7 +1339,7 @@ for (const n of Object.keys(bases)) {
   $('pitch-palette').append(button);
 }
 const durations = [...new Set([.25, .5, .75, 1.25, 1.5, 1.75, 2.5, ...Array.from({ length: 64 }, (_, i) => i + 1)])].sort((a, b) => a - b);
-for (const duration of durations) $('duration').add(new Option(duration + ' 拍', duration));
+for (const duration of durations) $('duration').add(new Option(String(duration), duration));
 
 $('duration').onchange = () => {
   const event = currentEvent();
@@ -1329,9 +1368,9 @@ $('undo').onclick = () => restore(undoStack, redoStack, '元に戻しました')
 $('redo').onclick = () => restore(redoStack, undoStack, 'やり直しました');
 $('twinkle').onclick = () => {
   changeScore(() => {
-    twinkle.parts.forEach((source, index) => {
-      scoreParts[index] = parse(source).map(({ ns, d, chord }) => ({ ns, d, chord }));
-      tracks[index].enabled.checked = true;
+    tracks.forEach((track, index) => {
+      scoreParts[index] = parse(twinkle.parts[index] ?? '').map(({ ns, d, chord }) => ({ ns, d, chord }));
+      track.enabled.checked = true;
     });
     $('bpm').value = twinkle.bpm;
     $('score-scroll').scrollLeft = 0;
@@ -1362,10 +1401,13 @@ document.addEventListener('keydown', event => {
   } else if (key === 'escape') {
     if (stroke) finishStroke();
     else setTool('select');
-  } else if (key === 'enter' && ['horizontal', 'vertical'].includes(tool) && currentTone() &&
+  } else if (lineTools.includes(tool) && (key === '1' || key === '2')) {
+    event.preventDefault();
+    $('line-options').querySelector('[data-line-count="' + key + '"]').click();
+  } else if (key === 'enter' && lineTools.includes(tool) && currentTone() &&
              !event.target.closest('a, button:not(.note-cell), summary')) {
     event.preventDefault();
-    adjustLine(tool, 1);
+    adjustLine(tool, lineCount * lineDirection);
   } else if (key === ' ' && !event.target.closest('a, button:not(.note-cell, .rest-cell), summary')) {
     event.preventDefault();
     if ($('status').textContent.startsWith('再生中')) $('stop').click();
