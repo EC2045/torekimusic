@@ -90,17 +90,16 @@
   .score .chord { flex-wrap: nowrap; padding-inline: .45rem; }
   .rest-cell { min-width: 52px; min-height: 102px; padding: 0; border: 0; font: 24px Georgia, serif; }
   .beats { padding-bottom: .3rem; }
-  .score { display: block; width: 100%; }
-  .score-track { display: grid; grid-template-columns: 68px minmax(0, 1fr); margin-bottom: .45rem; }
-  .score-track:last-child { margin-bottom: 0; }
-  .track-name { z-index: 2; }
-  .placement-area { position: relative; min-height: 144px; border-block: 1px solid var(--border); background: #f4f9f5; }
+  .score { position: relative; display: block; width: 100%; min-height: 450px; padding: 0; background-color: #f4f9f5;
+    background-image: radial-gradient(#b9ccc1 1px, transparent 1px); background-size: 20px 20px; }
   .placement-surface { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; background: transparent; cursor: crosshair; }
   .placement-surface:hover:not(:disabled) { filter: none; }
   .placement-surface:disabled { opacity: 1; }
-  .score-step { position: absolute; top: 8px; padding: 0; }
-  .score-connection { position: absolute; top: 59px; height: 1px; background: #687e76; pointer-events: none; }
-  .score-connection::after { content: ""; position: absolute; right: 0; top: -3px; width: 6px; height: 6px; border-top: 1px solid #687e76; border-right: 1px solid #687e76; transform: rotate(45deg); }
+  .score-step { position: absolute; z-index: 1; padding: 0; }
+  .score-step .event { border-top: 3px solid var(--track-color); }
+  .score-connection { position: absolute; height: 2px; background: var(--track-color); transform-origin: left center; pointer-events: none; }
+  .score-connection::after { content: ""; position: absolute; right: 0; top: -2px; width: 6px; height: 6px; border-top: 2px solid var(--track-color); border-right: 2px solid var(--track-color); transform: rotate(45deg); }
+  #placement-track { color: var(--track-color, #176354); font-weight: 700; }
   .mode-horizontal .note-cell, .mode-vertical .note-cell { touch-action: none; cursor: crosshair; user-select: none; }
   .mode-erase .note-cell { cursor: crosshair; }
   .line-hit { pointer-events: none; }
@@ -145,6 +144,9 @@
         <button type="button" data-line-direction="1" aria-label="線を足す" aria-pressed="true">＋</button>
         <button type="button" data-line-direction="-1" aria-label="線を減らす" aria-pressed="false">−</button>
       </div>
+      <div class="tool-row">
+        <label>追加先 <select id="placement-track"><option value="0">旋律1</option><option value="1">旋律2</option><option value="2">旋律3</option></select></label>
+      </div>
       <p id="tool-help"></p>
       <div class="pitch-palette tool-row" id="pitch-palette" aria-label="追加する音名"></div>
     </div>
@@ -154,6 +156,7 @@
     </div>
     <div id="score-scroll" class="score-scroll" tabindex="0" role="region" aria-label="楽譜・左右にスクロール">
       <div id="score" class="score">
+        <button type="button" class="placement-surface" id="placement-surface"></button>
         <div id="score-1" class="score-track" role="group" aria-label="旋律1"></div>
         <div id="score-2" class="score-track" role="group" aria-label="旋律2"></div>
         <div id="score-3" class="score-track" role="group" aria-label="旋律3"></div>
@@ -365,9 +368,8 @@ function highlight(part, eventIndex, noteIndex) {
   const viewport = $('score-scroll');
   const bounds = viewport.getBoundingClientRect();
   const item = event.getBoundingClientRect();
-  const headingWidth = tracks[part].score.querySelector('.track-name').offsetWidth;
-  if (item.left < bounds.left + headingWidth || item.right > bounds.right) {
-    viewport.scrollLeft += item.left - bounds.left - headingWidth - 12;
+  if (item.left < bounds.left || item.right > bounds.right) {
+    viewport.scrollLeft += item.left - bounds.left - 12;
   }
 }
 
@@ -724,66 +726,13 @@ function scorePng({ parts, title, details, bpm }) {
   if (!pen) return Promise.reject(Error('このブラウザでは画像を作れません'));
   const smallFont = '12px system-ui, sans-serif';
   pen.font = smallFont;
-  const rows = parts.slice(0, parts.findLastIndex(events => events.length) + 1);
-  const byBeat = new Map();
-  rows.forEach((events, part) => {
-    for (const event of events) {
-      const beat = Number(event.beat.toPrecision(14));
-      if (!byBeat.has(beat)) byBeat.set(beat, { beat, rows: rows.map(() => []) });
-      byBeat.get(beat).rows[part].push(event);
-    }
-  });
+  const layout = scoreLayout(parts);
+  const cards = layout.flat();
   const detail = n => n.s + ' · ' + Number(n.f.toFixed(3)) + ' Hz';
-  const spans = new Map();
-  for (const event of rows.flat()) {
-    for (const n of event.ns) {
-      const label = details ? pen.measureText(detail(n)).width + 8 : 0;
-      spans.set(n.s, Math.max(glyphWidth(n), label));
-    }
-  }
-  const noteSpan = n => spans.get(n.s);
-  const eventSpan = event => {
-    const notes = event.ns.reduce((width, n) => width + noteSpan(n), 0);
-    const symbol = event.ns.length ? notes + (event.chord ? 20 : 0) : 46;
-    const beats = event.d === 1 ? 0 : pen.measureText(String(event.d)).width + 8;
-    return Math.max(symbol, beats) + (event.index ? 24 : 0);
-  };
-  const columns = [...byBeat.values()].sort((a, b) => a.beat - b.beat).map(column => ({
-    ...column,
-    width: Math.max(...column.rows.map(events => events.reduce((width, event) => width + eventSpan(event), 0))) + 8
-  }));
   const margin = 30;
-  const trackLabel = 68;
-  const phraseSize = title.name === 'toreki-twinkle-haf' ? 8 : 0;
-  const phraseWidths = new Map();
-  let widest = 0;
-  for (const column of columns) {
-    if (phraseSize) {
-      const phrase = Math.floor(column.beat / phraseSize);
-      const span = (phraseWidths.get(phrase) ?? 0) + column.width;
-      phraseWidths.set(phrase, span);
-      widest = Math.max(widest, span);
-    } else {
-      widest = Math.max(widest, column.width);
-    }
-  }
-  const width = Math.max(950, 2 * margin + trackLabel + widest);
-  const systems = [[]];
-  let space = margin + trackLabel;
-  let phrase = 0;
-  for (const column of columns) {
-    const nextPhrase = phraseSize ? Math.floor(column.beat / phraseSize) : 0;
-    if (nextPhrase !== phrase || space + column.width > width - margin + .001) {
-      systems.push([]);
-      space = trackLabel + margin;
-      phrase = nextPhrase;
-    }
-    systems.at(-1).push({ ...column, x: space });
-    space += column.width;
-  }
-  const cellHeight = details ? 142 : 126;
-  const systemHeight = cellHeight * rows.length + 28;
-  const height = 80 + systemHeight * systems.length + 20;
+  const header = 64;
+  const width = Math.max(460, ...cards.map(card => card.left + card.width + margin * 2));
+  const height = header + Math.max(...cards.map(card => card.top + cardHeight)) + margin;
   // Keep the PNG within Canvas dimensions supported on mobile Safari.
   const scale = Math.min(2, 4096 / width, 4096 / height);
   canvas.width = Math.max(1, Math.floor(width * scale));
@@ -830,21 +779,14 @@ function scorePng({ parts, title, details, bpm }) {
     if (details) {
       pen.font = smallFont;
       pen.fillStyle = '#425b65';
-      pen.fillText(detail(n), x + span / 2, top + 98);
+      pen.fillText(detail(n), x + span / 2, top + 98, span - 2);
     }
   }
 
   function paintEvent(event, x, top) {
-    const start = x;
-    const notes = event.ns.map(n => ({ n, span: noteSpan(n) }));
+    const notes = event.ns.map(n => ({ n, span: glyphWidth(n) }));
     const innerWidth = notes.length ? notes.reduce((sum, n) => sum + n.span, 0) : 46;
     const symbolWidth = innerWidth + (event.chord ? 20 : 0);
-    if (event.index) {
-      pen.font = '21px system-ui, sans-serif';
-      pen.fillStyle = '#647b8c';
-      pen.fillText('→', x + 12, top + 55);
-      x += 24;
-    }
     const middle = x + symbolWidth / 2;
     if (event.chord) {
       pen.strokeStyle = '#15252c';
@@ -869,28 +811,35 @@ function scorePng({ parts, title, details, bpm }) {
       pen.fillText(String(event.d), middle, top + (details ? 124 : 110));
     }
     pen.font = smallFont;
-    return start + eventSpan(event);
   }
 
-  systems.forEach((system, index) => {
-    const y = 75 + index * systemHeight;
-    pen.strokeStyle = '#ccd8dd';
-    pen.lineWidth = 1;
-    pen.beginPath();
-    pen.moveTo(margin, y);
-    pen.lineTo(width - margin, y);
-    pen.stroke();
-    rows.forEach((_, part) => {
-      const top = y + 14 + part * cellHeight;
-      pen.font = 'bold 13px system-ui, sans-serif';
-      pen.fillStyle = '#284c58';
-      pen.fillText('旋律' + (part + 1), margin + 22, top + 55);
-      for (const column of system) {
-        let x = column.x;
-        for (const event of column.rows[part]) x = paintEvent(event, x, top);
-      }
+  layout.forEach((row, part) => {
+    row.forEach((card, i) => {
+      if (!i) return;
+      const line = arrowBetween(row[i - 1], card);
+      if (!line) return;
+      pen.save();
+      pen.translate(line.x + margin, line.y + header);
+      pen.rotate(line.angle);
+      pen.strokeStyle = trackColors[part];
+      pen.lineWidth = 1.5;
+      pen.beginPath();
+      pen.moveTo(0, 0);
+      pen.lineTo(line.length, 0);
+      pen.lineTo(line.length - 5, -4);
+      pen.moveTo(line.length, 0);
+      pen.lineTo(line.length - 5, 4);
+      pen.stroke();
+      pen.restore();
     });
   });
+  layout.forEach((row, part) => row.forEach(({ event, left, top, width }) => {
+    pen.fillStyle = '#fff';
+    pen.fillRect(left + margin, top + header, width, cardHeight);
+    pen.fillStyle = trackColors[part];
+    pen.fillRect(left + margin, top + header, width, 2);
+    paintEvent(event, left + margin, top + header);
+  }));
   return new Promise((resolve, reject) => canvas.toBlob(blob => {
     if (blob) resolve(blob);
     else reject(Error('楽譜の画像を作れませんでした'));
@@ -980,6 +929,8 @@ const modes = {
 };
 const modeKeys = { v: 'select', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
 const placementModes = ['note', 'rest', 'chord'];
+const trackColors = ['#176354', '#255a9b', '#8c4a76'];
+const cardHeight = 132;
 let tool = 'note';
 let pitch = 'C';
 let lineCount = 1;
@@ -1085,7 +1036,7 @@ function updateSelection() {
     cell.setAttribute('aria-pressed', String(Boolean(active)));
   });
   if (!event) return;
-  $('selection-info').textContent = n ? n.s + ' · ' + Number(n.f.toFixed(3)) + ' Hz' : '休符';
+  $('selection-info').textContent = n ? '旋律' + (selection.part + 1) + ' · ' + n.s + ' · ' + Number(n.f.toFixed(3)) + ' Hz' : '旋律' + (selection.part + 1) + ' · 休符';
   $('duration').value = String(event.d);
   if (!n) return;
   $('pitch-name').value = n.n;
@@ -1103,73 +1054,91 @@ function eventWidth(event) {
   return symbols + (event.chord ? 20 : 2);
 }
 
-function laneLayout(events) {
-  let next = 8;
-  return events.map(event => {
-    const left = Math.max(next, event.x ?? next);
-    const right = left + eventWidth(event);
-    next = right + 24;
-    return { event, left, right };
+function scoreLayout(parts) {
+  return parts.map((events, part) => {
+    let next = 12;
+    return events.map(event => {
+      const left = event.x ?? next;
+      const width = eventWidth(event);
+      const top = event.y ?? (12 + part * 142);
+      next = left + width + 35;
+      return { event, left, top, width };
+    });
   });
 }
 
-function insert(part, desired, layout) {
+function insert(part, x, y, layout) {
   const events = scoreParts[part];
   const ns = tool === 'rest' ? [] : [note(pitch)];
   const newEvent = { ns, d: 1, chord: false };
   const width = eventWidth(newEvent);
-  // Choose the closest slot with room for the glyph and an arrow on each side.
-  let closest;
-  let start = 8;
-  layout.concat({ left: Infinity, right: Infinity }).forEach(({ left, right }, index) => {
-    const limit = left - width - 24;
-    if (start <= limit) {
-      const x = Math.max(start, Math.min(desired, limit));
-      const distance = Math.abs(desired - x);
-      if (!closest || distance < closest.distance) closest = { index, x, distance };
-    }
-    start = right + 24;
-  });
-  const { index, x } = closest;
+  // Keep notes readable by moving a new note past any card it would cover.
+  for (const card of layout.flat().sort((a, b) => a.left - b.left)) {
+    const overlaps = y < card.top + cardHeight && y + cardHeight > card.top &&
+      x < card.left + card.width + 8 && x + width + 8 > card.left;
+    if (overlaps) x = card.left + card.width + 8;
+  }
+  const existing = layout[part];
+  const next = existing.findIndex(card => card.left > x);
+  const index = next < 0 ? existing.length : next;
   changeScore(() => {
-    layout.forEach(({ left }, i) => { events[i].x = left; });
-    events.splice(index, 0, { ...newEvent, x });
+    existing.forEach(({ left, top }, i) => Object.assign(events[i], { x: left, y: top }));
+    events.splice(index, 0, { ...newEvent, x, y });
     selection = { part, index, tone: ns.length ? 0 : -1 };
   }, ns.length ? pitch + ' を追加' : '休符を追加');
   $('score').querySelector('[data-part="' + part + '"][data-index="' + index + '"][data-tone]')?.focus();
 }
 
-function drawLane(part, events) {
-  const area = document.createElement('div');
-  area.className = 'placement-area';
-  const layout = laneLayout(events);
-  area.style.minWidth = ((layout.at(-1)?.right ?? 8) + 112) + 'px';
-  const surface = document.createElement('button');
-  surface.type = 'button';
-  surface.className = 'placement-surface';
-  surface.disabled = !placementModes.includes(tool);
-  const kind = tool === 'rest' ? '休符' : '音符';
-  surface.setAttribute('aria-label', '旋律' + (part + 1) + 'に' + kind + 'を置く');
-  surface.onclick = click => {
-    const width = eventWidth({ ns: tool === 'rest' ? [] : [note(pitch)] });
-    const x = click.detail === 0 ? (layout.at(-1)?.right ?? -8) + 24 :
-      click.clientX - area.getBoundingClientRect().left - width / 2;
-    insert(part, Math.max(8, Math.round(x)), layout);
+function arrowBetween(from, to) {
+  const start = { x: from.left + from.width / 2, y: from.top + 53 };
+  const end = { x: to.left + to.width / 2, y: to.top + 53 };
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const startInset = Math.min((from.width / 2 + 2) / Math.abs(dx), 54 / Math.abs(dy));
+  const endInset = Math.min((to.width / 2 + 4) / Math.abs(dx), 54 / Math.abs(dy));
+  if (startInset + endInset >= 1) return null;
+  return {
+    x: start.x + dx * startInset, y: start.y + dy * startInset,
+    length: Math.hypot(dx, dy) * (1 - startInset - endInset),
+    angle: Math.atan2(dy, dx)
   };
-  area.append(surface);
-  layout.forEach(({ event, left }, index) => {
-    if (index) {
-      const arrow = document.createElement('span');
-      arrow.className = 'score-connection';
-      arrow.setAttribute('aria-hidden', 'true');
-      arrow.style.left = (layout[index - 1].right + 3) + 'px';
-      arrow.style.width = (left - layout[index - 1].right - 7) + 'px';
-      area.append(arrow);
-    }
-    area.append(drawEvent(event, left));
-  });
-  return area;
 }
+
+function drawConnection(from, to) {
+  const line = arrowBetween(from, to);
+  const arrow = document.createElement('span');
+  arrow.className = 'score-connection';
+  arrow.setAttribute('aria-hidden', 'true');
+  if (!line) {
+    arrow.hidden = true;
+    return arrow;
+  }
+  arrow.style.left = line.x + 'px';
+  arrow.style.top = line.y + 'px';
+  arrow.style.width = line.length + 'px';
+  arrow.style.transform = 'rotate(' + line.angle + 'rad)';
+  return arrow;
+}
+
+$('placement-track').onchange = () => {
+  const part = Number($('placement-track').value);
+  $('placement-track').style.setProperty('--track-color', trackColors[part]);
+  $('placement-surface').setAttribute('aria-label', '旋律' + (part + 1) + 'に置く');
+};
+
+$('placement-surface').onclick = click => {
+  const score = $('score');
+  const part = Number($('placement-track').value);
+  const layout = scoreLayout(timedParts());
+  const bounds = score.getBoundingClientRect();
+  const last = layout[part].at(-1);
+  const width = eventWidth({ ns: tool === 'rest' ? [] : [note(pitch)] });
+  const x = click.detail === 0 ? (last ? last.left + last.width + 35 : 12) :
+    Math.max(8, Math.round(click.clientX - bounds.left - width / 2));
+  const y = click.detail === 0 ? (last?.top ?? 12 + part * 142) :
+    Math.max(8, Math.min(score.clientHeight - cardHeight, Math.round(click.clientY - bounds.top - 53)));
+  insert(part, x, y, layout);
+};
 
 function toneButton(event, tone) {
   const n = event.ns[tone];
@@ -1215,10 +1184,11 @@ function toneButton(event, tone) {
   return button;
 }
 
-function drawEvent(event, left) {
+function drawEvent(event, left, top) {
   const step = document.createElement('div');
   step.className = 'score-step';
   step.style.left = left + 'px';
+  step.style.top = top + 'px';
   step.title = '開始 ' + (Number(event.beat.toPrecision(14)) + 1) + ' 拍目';
   const item = document.createElement('div');
   item.className = 'event';
@@ -1245,16 +1215,17 @@ function render() {
   const parts = timedParts();
   score.className = 'score mode-' + tool;
   score.classList.toggle('show-details', $('score-details').checked);
+  const layout = scoreLayout(parts);
+  score.style.minWidth = Math.max(0, ...layout.flat().map(card => card.left + card.width + 96)) + 'px';
+  $('placement-surface').disabled = !placementModes.includes(tool);
+  $('placement-track').onchange();
   tracks.forEach((track, part) => {
-    const events = parts[part];
-    const heading = document.createElement('h3');
-    heading.className = 'track-name';
-    heading.textContent = '旋律' + (part + 1);
-    const total = document.createElement('small');
-    const last = events.at(-1);
-    total.textContent = (last ? Number((last.beat + last.d).toPrecision(8)) : 0) + ' 拍';
-    heading.append(total);
-    track.score.replaceChildren(heading, drawLane(part, events));
+    const cards = layout[part];
+    track.score.style.setProperty('--track-color', trackColors[part]);
+    track.score.replaceChildren(...cards.flatMap((card, index) => [
+      ...(index ? [drawConnection(cards[index - 1], card)] : []),
+      drawEvent(card.event, card.left, card.top)
+    ]));
   });
   document.querySelectorAll('[data-tool]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
