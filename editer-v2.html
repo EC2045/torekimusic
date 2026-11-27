@@ -90,10 +90,17 @@
   .score .chord { flex-wrap: nowrap; padding-inline: .45rem; }
   .rest-cell { min-width: 52px; min-height: 102px; padding: 0; border: 0; font: 24px Georgia, serif; }
   .beats { padding-bottom: .3rem; }
-  .insert-cell { align-self: stretch; min-width: 28px; padding: .25rem; border: 0; color: var(--accent); background: transparent; cursor: crosshair; }
-  .insert-cell:hover, .insert-cell:focus-visible { background: #e0f0e8; }
-  .insert-cell.end { min-height: 102px; min-width: 120px; text-align: left; padding-inline: .65rem; border: 1px dashed #a8bdb2; border-radius: 8px; font-size: .84rem; }
-  .score-step .arrow { flex: 0 0 28px; }
+  .score { display: block; width: 100%; }
+  .score-track { display: grid; grid-template-columns: 68px minmax(0, 1fr); margin-bottom: .45rem; }
+  .score-track:last-child { margin-bottom: 0; }
+  .track-name { z-index: 2; }
+  .placement-area { position: relative; min-height: 144px; border-block: 1px solid var(--border); background: #f4f9f5; }
+  .placement-surface { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; background: transparent; cursor: crosshair; }
+  .placement-surface:hover:not(:disabled) { filter: none; }
+  .placement-surface:disabled { opacity: 1; }
+  .score-step { position: absolute; top: 8px; padding: 0; }
+  .score-connection { position: absolute; top: 59px; height: 1px; background: #687e76; pointer-events: none; }
+  .score-connection::after { content: ""; position: absolute; right: 0; top: -3px; width: 6px; height: 6px; border-top: 1px solid #687e76; border-right: 1px solid #687e76; transform: rotate(45deg); }
   .mode-horizontal .note-cell, .mode-vertical .note-cell { touch-action: none; cursor: crosshair; user-select: none; }
   .mode-erase .note-cell { cursor: crosshair; }
   .line-hit { pointer-events: none; }
@@ -964,15 +971,15 @@ const undoStack = [];
 const redoStack = [];
 const modes = {
   select: '音符や休符を選ぶと、その枠の設定が表示されます。',
-  note: 'A〜Fを選び、置きたい旋律の空き枠や矢印を押します。',
+  note: 'A〜Fを選び、置きたい位置を楽譜の中で押します。',
   horizontal: '音符を押すか、複数の音符をなぞって横線を変えます。',
   vertical: '音符を押すか、複数の音符をなぞって縦線を変えます。',
   erase: '消したい線をタップするか、音符を選んで「−横線」「−縦線」を押します。',
-  rest: '旋律の空き枠や矢印を押して休符を置きます。',
-  chord: 'A〜Fを選び、空き枠に音符を置くか、音符を押して構成音を足します。'
+  rest: '楽譜の置きたい位置を押して休符を置きます。',
+  chord: 'A〜Fを選び、楽譜に音符を置くか、音符を押して構成音を足します。'
 };
 const modeKeys = { v: 'select', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
-const insertionModes = ['note', 'rest', 'chord'];
+const placementModes = ['note', 'rest', 'chord'];
 let tool = 'note';
 let pitch = 'C';
 let lineCount = 1;
@@ -1091,28 +1098,77 @@ function updateSelection() {
   $('remove-tone').hidden = event.ns.length < 2;
 }
 
-function insert(part, index) {
+function eventWidth(event) {
+  const symbols = event.ns.length ? event.ns.reduce((width, n) => width + glyphWidth(n), 0) : 52;
+  return symbols + (event.chord ? 20 : 2);
+}
+
+function laneLayout(events) {
+  let next = 8;
+  return events.map(event => {
+    const left = Math.max(next, event.x ?? next);
+    const right = left + eventWidth(event);
+    next = right + 24;
+    return { event, left, right };
+  });
+}
+
+function insert(part, desired, layout) {
+  const events = scoreParts[part];
   const ns = tool === 'rest' ? [] : [note(pitch)];
+  const newEvent = { ns, d: 1, chord: false };
+  const width = eventWidth(newEvent);
+  // Choose the closest slot with room for the glyph and an arrow on each side.
+  let closest;
+  let start = 8;
+  layout.concat({ left: Infinity, right: Infinity }).forEach(({ left, right }, index) => {
+    const limit = left - width - 24;
+    if (start <= limit) {
+      const x = Math.max(start, Math.min(desired, limit));
+      const distance = Math.abs(desired - x);
+      if (!closest || distance < closest.distance) closest = { index, x, distance };
+    }
+    start = right + 24;
+  });
+  const { index, x } = closest;
   changeScore(() => {
-    scoreParts[part].splice(index, 0, { ns, d: 1, chord: false });
+    layout.forEach(({ left }, i) => { events[i].x = left; });
+    events.splice(index, 0, { ...newEvent, x });
     selection = { part, index, tone: ns.length ? 0 : -1 };
   }, ns.length ? pitch + ' を追加' : '休符を追加');
   $('score').querySelector('[data-part="' + part + '"][data-index="' + index + '"][data-tone]')?.focus();
 }
 
-function insertionButton(part, index, end = false) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'insert-cell' + (end ? ' end' : '');
-  button.textContent = end ? 'ここに置く' : index ? '→' : '';
-  button.title = end ? '末尾に置く' : 'この位置に挿入';
+function drawLane(part, events) {
+  const area = document.createElement('div');
+  area.className = 'placement-area';
+  const layout = laneLayout(events);
+  area.style.minWidth = ((layout.at(-1)?.right ?? 8) + 112) + 'px';
+  const surface = document.createElement('button');
+  surface.type = 'button';
+  surface.className = 'placement-surface';
+  surface.disabled = !placementModes.includes(tool);
   const kind = tool === 'rest' ? '休符' : '音符';
-  button.setAttribute('aria-label', '旋律' + (part + 1) + (end ? 'の末尾' : 'の' + (index + 1) + '番目の手前') + 'に' + kind + 'を追加');
-  button.onclick = () => {
-    if (!insertionModes.includes(tool)) setTool('note');
-    insert(part, index);
+  surface.setAttribute('aria-label', '旋律' + (part + 1) + 'に' + kind + 'を置く');
+  surface.onclick = click => {
+    const width = eventWidth({ ns: tool === 'rest' ? [] : [note(pitch)] });
+    const x = click.detail === 0 ? (layout.at(-1)?.right ?? -8) + 24 :
+      click.clientX - area.getBoundingClientRect().left - width / 2;
+    insert(part, Math.max(8, Math.round(x)), layout);
   };
-  return button;
+  area.append(surface);
+  layout.forEach(({ event, left }, index) => {
+    if (index) {
+      const arrow = document.createElement('span');
+      arrow.className = 'score-connection';
+      arrow.setAttribute('aria-hidden', 'true');
+      arrow.style.left = (layout[index - 1].right + 3) + 'px';
+      arrow.style.width = (left - layout[index - 1].right - 7) + 'px';
+      area.append(arrow);
+    }
+    area.append(drawEvent(event, left));
+  });
+  return area;
 }
 
 function toneButton(event, tone) {
@@ -1159,20 +1215,11 @@ function toneButton(event, tone) {
   return button;
 }
 
-function drawEvent(event, column) {
+function drawEvent(event, left) {
   const step = document.createElement('div');
   step.className = 'score-step';
-  step.style.gridRow = event.part + 1;
-  step.style.gridColumn = column;
+  step.style.left = left + 'px';
   step.title = '開始 ' + (Number(event.beat.toPrecision(14)) + 1) + ' 拍目';
-  if (insertionModes.includes(tool)) step.append(insertionButton(event.part, event.index));
-  else if (event.index) {
-    const arrow = document.createElement('span');
-    arrow.className = 'arrow';
-    arrow.textContent = '→';
-    arrow.setAttribute('aria-hidden', 'true');
-    step.append(arrow);
-  }
   const item = document.createElement('div');
   item.className = 'event';
   item.dataset.index = event.index;
@@ -1196,26 +1243,18 @@ function render() {
   const focused = document.activeElement?.dataset;
   const focusTarget = focused?.tone === undefined ? null : { ...focused };
   const parts = timedParts();
-  const beatKey = event => Number(event.beat.toPrecision(14));
-  const starts = [...new Set(parts.flatMap(events => events.map(beatKey)))].sort((a, b) => a - b);
-  const columns = new Map(starts.map((beat, index) => [beat, index + 2]));
   score.className = 'score mode-' + tool;
   score.classList.toggle('show-details', $('score-details').checked);
-  score.style.gridTemplateColumns = ['max-content', ...starts.map(() => 'max-content'), 'minmax(120px, 1fr)'].join(' ');
   tracks.forEach((track, part) => {
     const events = parts[part];
     const heading = document.createElement('h3');
     heading.className = 'track-name';
-    heading.style.gridRow = part + 1;
     heading.textContent = '旋律' + (part + 1);
     const total = document.createElement('small');
     const last = events.at(-1);
     total.textContent = (last ? Number((last.beat + last.d).toPrecision(8)) : 0) + ' 拍';
     heading.append(total);
-    const end = insertionButton(part, events.length, true);
-    end.style.gridRow = part + 1;
-    end.style.gridColumn = (last ? columns.get(beatKey(last)) + 1 : 2) + ' / -1';
-    track.score.replaceChildren(heading, ...events.map(event => drawEvent(event, columns.get(beatKey(event)))), end);
+    track.score.replaceChildren(heading, drawLane(part, events));
   });
   document.querySelectorAll('[data-tool]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
