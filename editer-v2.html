@@ -100,6 +100,9 @@
   .score-connection { position: absolute; height: 2px; background: var(--track-color); transform-origin: left center; pointer-events: none; }
   .score-connection::after { content: ""; position: absolute; right: 0; top: -2px; width: 6px; height: 6px; border-top: 2px solid var(--track-color); border-right: 2px solid var(--track-color); transform: rotate(45deg); }
   #placement-track { color: var(--track-color, #176354); font-weight: 700; }
+  .mode-select .score-step, .mode-select .note-cell, .mode-select .rest-cell { touch-action: none; cursor: grab; user-select: none; }
+  .mode-select .score-step.dragging { z-index: 3; }
+  .mode-select .score-step.dragging, .mode-select .score-step.dragging button { cursor: grabbing; }
   .mode-horizontal .note-cell, .mode-vertical .note-cell { touch-action: none; cursor: crosshair; user-select: none; }
   .mode-erase .note-cell { cursor: crosshair; }
   .line-hit { pointer-events: none; }
@@ -919,7 +922,7 @@ const scoreParts = tracks.map(() => []);
 const undoStack = [];
 const redoStack = [];
 const modes = {
-  select: '音符や休符を選ぶと、その枠の設定が表示されます。',
+  select: '音符・和音・休符をドラッグして移動。クリックすると設定が表示されます。',
   note: 'A〜Fを選び、置きたい位置を楽譜の中で押します。',
   horizontal: '音符を押すか、複数の音符をなぞって横線を変えます。',
   vertical: '音符を押すか、複数の音符をなぞって縦線を変えます。',
@@ -938,6 +941,7 @@ let lineDirection = 1;
 const lineTools = ['horizontal', 'vertical'];
 let selection;
 let stroke;
+let cardDrag;
 let demoLoaded = false;
 
 function snapshot() {
@@ -948,6 +952,7 @@ function snapshot() {
 }
 
 function changeScore(change, message, keepDemo = false) {
+  cancelCardDrag();
   stop();
   undoStack.push(snapshot());
   if (undoStack.length > 80) undoStack.shift();
@@ -960,6 +965,7 @@ function changeScore(change, message, keepDemo = false) {
 
 function restore(from, to, message) {
   if (!from.length) return;
+  cancelCardDrag();
   finishStroke();
   stop();
   to.push(snapshot());
@@ -1020,6 +1026,7 @@ function choose(at) {
 }
 
 function setTool(next) {
+  cancelCardDrag();
   finishStroke();
   tool = next;
   render();
@@ -1205,6 +1212,7 @@ function drawEvent(event, left, top) {
     item.append(beats);
   }
   step.append(item);
+  step.addEventListener('pointerdown', pointer => beginCardDrag(pointer, event, left, top));
   return step;
 }
 
@@ -1242,6 +1250,74 @@ function render() {
       '"][data-tone="' + focusTarget.tone + '"]')?.focus({ preventScroll: true });
   }
   return parts;
+}
+
+function beginCardDrag(pointer, event, left, top) {
+  if (tool !== 'select' || !pointer.isPrimary || pointer.button !== 0 || cardDrag) return;
+  const step = pointer.currentTarget;
+  const toneButton = pointer.target.closest('[data-tone]');
+  const button = toneButton ?? step.querySelector('[data-tone]');
+  const capture = toneButton ?? step;
+  const at = { part: event.part, index: event.index, tone: Number(button.dataset.tone) };
+  choose(at);
+  cardDrag = {
+    step, capture, at, pointerId: pointer.pointerId,
+    startX: pointer.clientX, startY: pointer.clientY, left, top, moved: false
+  };
+  capture.setPointerCapture(pointer.pointerId);
+}
+
+function updateCardDrag(pointer) {
+  if (pointer.pointerId !== cardDrag?.pointerId) return;
+  const drag = cardDrag;
+  const dx = pointer.clientX - drag.startX;
+  const dy = pointer.clientY - drag.startY;
+  if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+  drag.moved = true;
+  const score = $('score');
+  drag.x = Math.round(Math.max(8, Math.min(score.clientWidth - drag.step.offsetWidth - 8, drag.left + dx)));
+  drag.y = Math.round(Math.max(8, Math.min(score.clientHeight - drag.step.offsetHeight - 8, drag.top + dy)));
+  drag.step.classList.add('dragging');
+  drag.step.style.transform = 'translate(' + (drag.x - drag.left) + 'px, ' + (drag.y - drag.top) + 'px)';
+}
+
+function cancelCardDrag() {
+  if (!cardDrag) return;
+  const { step, capture, pointerId } = cardDrag;
+  cardDrag = undefined;
+  step.classList.remove('dragging');
+  step.style.transform = '';
+  if (capture.hasPointerCapture(pointerId)) capture.releasePointerCapture(pointerId);
+}
+
+function moveCard(at, x, y) {
+  const cards = scoreLayout(timedParts())[at.part];
+  const events = scoreParts[at.part];
+  changeScore(() => {
+    cards.forEach(({ left, top }, index) => Object.assign(events[index], { x: left, y: top }));
+    const [event] = events.splice(at.index, 1);
+    Object.assign(event, { x, y });
+    const after = events.findIndex(other => other.x > x);
+    const index = after < 0 ? events.length : after;
+    events.splice(index, 0, event);
+    selection = { ...at, index };
+  }, '楽譜の位置を変更しました');
+  $('score').querySelector('[data-part="' + at.part + '"][data-index="' + selection.index +
+    '"][data-tone="' + at.tone + '"]')?.focus({ preventScroll: true });
+}
+
+$('score').addEventListener('pointermove', updateCardDrag);
+$('score').addEventListener('pointerup', pointer => {
+  if (pointer.pointerId !== cardDrag?.pointerId) return;
+  updateCardDrag(pointer);
+  const { at, moved, left, top, x, y } = cardDrag;
+  cancelCardDrag();
+  if (moved && (x !== left || y !== top)) moveCard(at, x, y);
+});
+for (const type of ['pointercancel', 'lostpointercapture']) {
+  $('score').addEventListener(type, pointer => {
+    if (pointer.pointerId === cardDrag?.pointerId) cancelCardDrag();
+  });
 }
 
 function startStroke(event) {
@@ -1409,7 +1485,8 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     setTool(modeKeys[key]);
   } else if (key === 'escape') {
-    if (stroke) finishStroke();
+    if (cardDrag) cancelCardDrag();
+    else if (stroke) finishStroke();
     else setTool('select');
   } else if (lineTools.includes(tool) && (key === '1' || key === '2')) {
     event.preventDefault();
