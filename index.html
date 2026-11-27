@@ -18,6 +18,14 @@
     th, td { padding: .55rem .7rem; border-bottom: 1px solid #d6d8d3; vertical-align: top; }
     code { background: #e9ece6; border-radius: .2em; padding: .1em .3em; overflow-wrap: anywhere; }
     td:first-child { min-width: 7em; }
+    .score-example { margin: 1rem 0; }
+    .score-strip { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+    .score-card { display: inline-grid; justify-items: center; grid-template-rows: 82px auto; min-width: 3.4rem; padding: .25rem; border: 1px solid #b6c6bf; border-radius: .35rem; background: #fff; text-align: center; }
+    .score-arrow { color: #526a67; }
+    .score-chord { display: flex; align-items: center; align-self: center; height: 65px; border: 1.5px solid currentColor; border-radius: 50%; padding-inline: .3rem; }
+    .score-card small { min-height: 1.5em; }
+    .score-notes { padding-left: 1.35rem; }
+    .score-notes li + li { margin-top: .35rem; }
     footer { margin-top: 2rem; font-size: .9rem; }
   </style>
 </head>
@@ -42,7 +50,49 @@
         </tbody>
       </table>
       <p><code>#</code> / <code>b</code> は倍率をかける前の基本音に +1 / −1 Hz。<code>g</code> / <code>p</code> は倍率をかけた後の周波数に +1 / −1 Hz。両方付けるときは通常変化を先に書きます。</p>
-      <p>楽譜の横線はオクターブ、縦線はハフターブ、弧は通常変化、∧・∨ はソフト変化を表します。基本音 A の記号は丸です。</p>
+    </section>
+
+    <section id="read-score">
+      <h2>楽譜の読み方</h2>
+      <p>各段を左から右へ読みます。同じ列に旋律1と旋律2の記号があれば、同じ拍から始まります。</p>
+      <figure class="score-example">
+        <ol class="score-strip" aria-label="楽譜の例">
+          <li class="score-card">
+            <svg viewBox="0 0 64 100" width="52" height="82" role="img" aria-label="丸、横線2本、縦線1本、上にふくらむ弧と山形">
+              <g fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M 5 43 H 59 M 5 46 H 59 M 32 23 V 43 M 7 42 Q 32 0 57 42 M 2 32 L 32 4 L 62 32"/>
+                <circle cx="32" cy="55" r="8" fill="#fff"/>
+              </g>
+            </svg>
+            <small><code>2A3#g</code></small>
+          </li>
+          <li class="score-arrow" aria-hidden="true">→</li>
+          <li class="score-card">
+            <span class="score-chord" role="img" aria-label="BとDを一つの楕円で囲んだ和音">
+              <svg viewBox="0 0 92 65" width="76" height="54" aria-hidden="true">
+                <g fill="currentColor" font-size="24" text-anchor="middle">
+                  <text x="23" y="38">B</text><text x="69" y="38">D</text>
+                </g>
+              </svg>
+            </span>
+            <small>2 拍</small>
+          </li>
+          <li class="score-arrow" aria-hidden="true">→</li>
+          <li class="score-card">
+            <svg viewBox="0 0 54 82" width="54" height="82" role="img" aria-label="休符のR">
+              <text x="27" y="48" fill="currentColor" font-family="Georgia, serif" font-size="24" text-anchor="middle">R</text>
+            </svg>
+          </li>
+        </ol>
+        <figcaption>左から <code>2A3#g → (B D):2 → R</code>。1拍の単音、2拍の和音、1拍の休符です。</figcaption>
+      </figure>
+      <ul class="score-notes">
+        <li><strong>真ん中の記号</strong>を見ると音名が分かります。丸は A、文字は B〜F です。</li>
+        <li><strong>横線の本数 ＋ 1</strong> がオクターブ、<strong>縦線の本数 ＋ 1</strong> がハフターブです。例の単音は横2本なので第3オクターブ、縦1本なので第2ハフターブです。</li>
+        <li><strong>弧</strong>は通常変化で、上にふくらむ弧が <code>#</code>、下にふくらむ弧が <code>b</code>。<strong>∧・∨</strong>はソフト変化で、∧ が <code>g</code>、∨ が <code>p</code> です。</li>
+        <li><strong>楕円</strong>に複数の音が入っていたら同時に鳴る和音です。<strong>R</strong> は休符で、記号の下の「2 拍」などが長さを示します。拍数の表示がなければ1拍です。</li>
+      </ul>
+      <p>エディターの楽譜で「音名と周波数を表示」をオンにすると、記号と入力表記を見比べられます。</p>
     </section>
 
     <section>
