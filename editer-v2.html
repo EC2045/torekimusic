@@ -59,17 +59,6 @@
   #status.error { color: #b42318; }
   code { background: #eee; padding: 2px 4px; overflow-wrap: anywhere; }
   a { color: #23528b; }
-  @media (prefers-color-scheme: dark) {
-    body { background: #18191c; color: #eee; }
-    section, button, select, input, textarea { background: #24262a; color: #eee; border-color: #555; }
-    p, small, #status { color: #bbb; }
-    #status.error { color: #ffad9f; }
-    .score { --paper: #24262a; }
-    button.event { background: transparent; }
-    .event.active, .note.active { color: #a9ceff; }
-    code { background: #333; }
-    a { color: #a9ceff; }
-  }
   :root { color-scheme: light; --ink: #172e36; --accent: #176354; --border: #cbd9d2; --canvas: #f3f6f0; }
   body { color: var(--ink); background: var(--canvas); }
   main { max-width: 1100px; padding-top: 20px; }
@@ -1251,7 +1240,7 @@ function finishStroke() {
   if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
 }
 
-$('score').addEventListener('pointermove', event => {
+function updateStroke(event) {
   if (!stroke || event.pointerId !== stroke.pointer) return;
   const { svg, line, point, bounds } = stroke;
   const horizontal = stroke.tool === 'horizontal';
@@ -1269,10 +1258,13 @@ $('score').addEventListener('pointermove', event => {
   line.setAttribute('x2', horizontal ? x : point.x);
   line.setAttribute('y2', horizontal ? point.y : y);
   if (!line.parentNode) svg.append(line);
-});
+}
+
+$('score').addEventListener('pointermove', updateStroke);
 
 $('score').addEventListener('pointerup', event => {
   if (!stroke || event.pointerId !== stroke.pointer) return;
+  updateStroke(event);
   const { moved, tool: axis } = stroke;
   finishStroke();
   if (moved) adjustLine(axis, 1);
