@@ -99,7 +99,10 @@
   .score-step .event { border-top: 3px solid var(--track-color); }
   .score-connection { position: absolute; height: 2px; background: var(--track-color); transform-origin: left center; pointer-events: none; }
   .score-connection::after { content: ""; position: absolute; right: 0; top: -2px; width: 6px; height: 6px; border-top: 2px solid var(--track-color); border-right: 2px solid var(--track-color); transform: rotate(45deg); }
-  #placement-track { color: var(--track-color, #176354); font-weight: 700; }
+  .mode-link button.score-connection { pointer-events: auto; border: 0; border-radius: 0; padding: 0; }
+  .mode-link button.score-connection::before { content: ""; position: absolute; inset: -8px 0; }
+  .mode-link button.score-connection:hover { background: #ad3933; }
+  .score-step.link-start .event { outline: 2px solid #176354; outline-offset: 3px; }
   .mode-select .score-step, .mode-select .note-cell, .mode-select .rest-cell { touch-action: none; cursor: grab; user-select: none; }
   .mode-select .score-step.dragging { z-index: 3; }
   .mode-select .score-step.dragging, .mode-select .score-step.dragging button { cursor: grabbing; }
@@ -130,6 +133,7 @@
       <div class="tool-row" aria-label="編集モード">
         <button type="button" data-tool="select" aria-pressed="false" aria-keyshortcuts="V">選択 <kbd>V</kbd></button>
         <button type="button" data-tool="note" aria-pressed="false" aria-keyshortcuts="N">音符 <kbd>N</kbd></button>
+        <button type="button" data-tool="link" aria-pressed="false" aria-keyshortcuts="L">矢印 <kbd>L</kbd></button>
         <button type="button" data-tool="horizontal" aria-pressed="false" aria-keyshortcuts="H">横線 <kbd>H</kbd></button>
         <button type="button" data-tool="vertical" aria-pressed="false" aria-keyshortcuts="J">縦線 <kbd>J</kbd></button>
         <button type="button" data-tool="erase" aria-pressed="false" aria-keyshortcuts="E">消しゴム <kbd>E</kbd></button>
@@ -147,9 +151,6 @@
         <button type="button" data-line-direction="1" aria-label="線を足す" aria-pressed="true">＋</button>
         <button type="button" data-line-direction="-1" aria-label="線を減らす" aria-pressed="false">−</button>
       </div>
-      <div class="tool-row">
-        <label>追加先 <select id="placement-track"><option value="0">旋律1</option><option value="1">旋律2</option><option value="2">旋律3</option></select></label>
-      </div>
       <p id="tool-help"></p>
       <div class="pitch-palette tool-row" id="pitch-palette" aria-label="追加する音名"></div>
     </div>
@@ -160,9 +161,7 @@
     <div id="score-scroll" class="score-scroll" tabindex="0" role="region" aria-label="楽譜・左右にスクロール">
       <div id="score" class="score">
         <button type="button" class="placement-surface" id="placement-surface"></button>
-        <div id="score-1" class="score-track" role="group" aria-label="旋律1"></div>
-        <div id="score-2" class="score-track" role="group" aria-label="旋律2"></div>
-        <div id="score-3" class="score-track" role="group" aria-label="旋律3"></div>
+        <div id="score-chains"></div>
       </div>
     </div>
     <div id="inspector" class="inspector" hidden>
@@ -170,6 +169,7 @@
       <div class="tool-row">
         <label>拍数 <select id="duration"></select></label>
         <button type="button" id="remove-event">この枠を削除</button>
+        <button type="button" id="disconnect-next">次への矢印を外す</button>
       </div>
       <div class="tool-row" id="pitch-controls">
         <label>音名 <select id="pitch-name"></select></label>
@@ -201,13 +201,6 @@
         <option value="together">同時・中央</option>
       </select></label>
       <label>音量 <input id="vol" type="range" min="0" max="0.3" step="0.01" value="0.17"></label>
-    </div>
-    <div class="row">
-      <label><input id="track-1-enabled" type="checkbox" checked> 旋律1を再生</label>
-      <label><input id="track-2-enabled" type="checkbox" checked> 旋律2を再生</label>
-      <label><input id="track-3-enabled" type="checkbox" checked> 旋律3を再生</label>
-      <label>旋律2の音量 <input id="track-2-volume" type="range" min="0" max="1" step="0.05" value="0.5"></label>
-      <label>旋律3の音量 <input id="track-3-volume" type="range" min="0" max="1" step="0.05" value="0.5"></label>
     </div>
     <div class="row">
       <button id="download-wav">音楽をダウンロード（WAV）</button>
@@ -361,10 +354,10 @@ function stop() {
 }
 
 function highlight(part, eventIndex, noteIndex) {
-  const scores = part === undefined ? tracks.map(track => track.score) : [tracks[part].score];
-  scores.forEach(score => score.querySelectorAll('.active').forEach(el => el.classList.remove('active')));
+  const score = part === undefined ? $('score') : $('score-chains').children[part];
+  score?.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
   if (part === undefined || eventIndex === undefined) return;
-  const event = tracks[part].score.querySelector('[data-index="' + eventIndex + '"]');
+  const event = score?.querySelector('[data-index="' + eventIndex + '"]');
   if (!event) return;
   event.classList.add('active');
   if (noteIndex !== undefined) event.querySelectorAll('.note')[noteIndex]?.classList.add('active');
@@ -624,12 +617,12 @@ $('checkchord').onclick = () => {
 };
 function currentPerformance() {
   const bpm = $('bpm').valueAsNumber;
-  const parts = timedParts().map((events, part) => tracks[part].enabled.checked ? events : []);
+  const parts = timedParts();
   if (!parts.some(events => events.length)) {
-    throw Error('音符を置いて、再生する旋律を有効にしてください');
+    throw Error('楽譜に音符を置いてください');
   }
   if (!Number.isFinite(bpm) || bpm < 20 || bpm > 300) throw Error('BPMは20〜300');
-  const accompaniment = [1, Number($('track-2-volume').value), Number($('track-3-volume').value)];
+  const accompaniment = parts.map((_, part) => demoLoaded && part > 0 ? .5 : 1 / Math.sqrt(parts.length));
   return { parts, bpm, accompaniment };
 }
 
@@ -824,7 +817,7 @@ function scorePng({ parts, title, details, bpm }) {
       pen.save();
       pen.translate(line.x + margin, line.y + header);
       pen.rotate(line.angle);
-      pen.strokeStyle = trackColors[part];
+      pen.strokeStyle = chainColor(part, row.length);
       pen.lineWidth = 1.5;
       pen.beginPath();
       pen.moveTo(0, 0);
@@ -839,7 +832,7 @@ function scorePng({ parts, title, details, bpm }) {
   layout.forEach((row, part) => row.forEach(({ event, left, top, width }) => {
     pen.fillStyle = '#fff';
     pen.fillRect(left + margin, top + header, width, cardHeight);
-    pen.fillStyle = trackColors[part];
+    pen.fillStyle = chainColor(part, row.length);
     pen.fillRect(left + margin, top + header, width, 2);
     paintEvent(event, left + margin, top + header);
   }));
@@ -915,14 +908,12 @@ $('copy-score').onclick = async () => {
   }
 };
 
-const tracks = [1, 2, 3].map(number => ({
-  score: $('score-' + number), enabled: $('track-' + number + '-enabled')
-}));
-const scoreParts = tracks.map(() => []);
+const scoreParts = [];
 const undoStack = [];
 const redoStack = [];
 const modes = {
   select: '音符・和音・休符をドラッグして移動。クリックすると設定が表示されます。',
+  link: '始点、終点の順に押すと矢印でつながります。矢印を押すと外せます。',
   note: 'A〜Fを選び、置きたい位置を楽譜の中で押します。',
   horizontal: '音符を押すか、複数の音符をなぞって横線を変えます。',
   vertical: '音符を押すか、複数の音符をなぞって縦線を変えます。',
@@ -930,9 +921,10 @@ const modes = {
   rest: '楽譜の置きたい位置を押して休符を置きます。',
   chord: 'A〜Fを選び、楽譜に音符を置くか、音符を押して構成音を足します。'
 };
-const modeKeys = { v: 'select', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
+const modeKeys = { v: 'select', l: 'link', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
 const placementModes = ['note', 'rest', 'chord'];
 const trackColors = ['#176354', '#255a9b', '#8c4a76'];
+const chainColor = (part, length) => length > 1 ? trackColors[part % trackColors.length] : '#627d73';
 const cardHeight = 132;
 let tool = 'note';
 let pitch = 'C';
@@ -942,18 +934,20 @@ const lineTools = ['horizontal', 'vertical'];
 let selection;
 let stroke;
 let cardDrag;
+let linkStart;
 let demoLoaded = false;
 
 function snapshot() {
   return {
     parts: structuredClone(scoreParts), selection, demoLoaded,
-    bpm: $('bpm').value, enabled: tracks.map(track => track.enabled.checked)
+    bpm: $('bpm').value
   };
 }
 
 function changeScore(change, message, keepDemo = false) {
   cancelCardDrag();
   stop();
+  linkStart = undefined;
   undoStack.push(snapshot());
   if (undoStack.length > 80) undoStack.shift();
   redoStack.length = 0;
@@ -972,9 +966,9 @@ function restore(from, to, message) {
   const saved = from.pop();
   scoreParts.splice(0, scoreParts.length, ...saved.parts);
   selection = saved.selection;
+  linkStart = undefined;
   demoLoaded = saved.demoLoaded;
   $('bpm').value = saved.bpm;
-  tracks.forEach((track, part) => { track.enabled.checked = saved.enabled[part]; });
   render();
   status(message);
 }
@@ -1029,6 +1023,7 @@ function setTool(next) {
   cancelCardDrag();
   finishStroke();
   tool = next;
+  linkStart = undefined;
   render();
 }
 
@@ -1042,8 +1037,13 @@ function updateSelection() {
       cell.dataset.index == selection.index && cell.dataset.tone == selection.tone;
     cell.setAttribute('aria-pressed', String(Boolean(active)));
   });
+  $('disconnect-next').disabled = !event || selection.index >= scoreParts[selection.part].length - 1;
+  $('score').querySelectorAll('.score-step').forEach(step => {
+    const first = step.querySelector('[data-tone]');
+    step.classList.toggle('link-start', Boolean(linkStart && Number(first.dataset.part) === linkStart.part && Number(first.dataset.index) === linkStart.index));
+  });
   if (!event) return;
-  $('selection-info').textContent = n ? '旋律' + (selection.part + 1) + ' · ' + n.s + ' · ' + Number(n.f.toFixed(3)) + ' Hz' : '旋律' + (selection.part + 1) + ' · 休符';
+  $('selection-info').textContent = n ? n.s + ' · ' + Number(n.f.toFixed(3)) + ' Hz' : '休符';
   $('duration').value = String(event.d);
   if (!n) return;
   $('pitch-name').value = n.n;
@@ -1074,8 +1074,7 @@ function scoreLayout(parts) {
   });
 }
 
-function insert(part, x, y, layout) {
-  const events = scoreParts[part];
+function insert(x, y, layout) {
   const ns = tool === 'rest' ? [] : [note(pitch)];
   const newEvent = { ns, d: 1, chord: false };
   const width = eventWidth(newEvent);
@@ -1085,15 +1084,55 @@ function insert(part, x, y, layout) {
       x < card.left + card.width + 8 && x + width + 8 > card.left;
     if (overlaps) x = card.left + card.width + 8;
   }
-  const existing = layout[part];
-  const next = existing.findIndex(card => card.left > x);
-  const index = next < 0 ? existing.length : next;
+  const part = scoreParts.length;
   changeScore(() => {
-    existing.forEach(({ left, top }, i) => Object.assign(events[i], { x: left, y: top }));
-    events.splice(index, 0, { ...newEvent, x, y });
-    selection = { part, index, tone: ns.length ? 0 : -1 };
+    scoreParts.push([{ ...newEvent, x, y }]);
+    selection = { part, index: 0, tone: ns.length ? 0 : -1 };
   }, ns.length ? pitch + ' を追加' : '休符を追加');
-  $('score').querySelector('[data-part="' + part + '"][data-index="' + index + '"][data-tone]')?.focus();
+  focusCard();
+}
+
+function focusCard() {
+  $('score').querySelector('[data-part="' + selection.part + '"][data-index="' + selection.index +
+    '"][data-tone="' + selection.tone + '"]')?.focus({ preventScroll: true });
+}
+
+function connectCard(at) {
+  if (!linkStart) {
+    linkStart = at;
+    choose(at);
+    $('tool-help').textContent = '次に鳴らしたい音を押します。Esc で取り消せます。';
+    return;
+  }
+  const from = linkStart;
+  if (from.part === at.part) {
+    status('つながっている音です。つなぎ直すには矢印を外してください。', true);
+    return;
+  }
+  if (from.index !== scoreParts[from.part].length - 1 || at.index !== 0) {
+    status('列の最後の音から、別の列の最初の音へつなげます。途中を変えるときは、先に矢印を外してください。', true);
+    return;
+  }
+  const destination = currentEvent(at);
+  changeScore(() => {
+    const source = scoreParts[from.part];
+    source.push(...scoreParts[at.part]);
+    scoreParts.splice(at.part, 1);
+    selection = { part: scoreParts.indexOf(source), index: source.indexOf(destination), tone: at.tone };
+    if (selection.index === source.length - 1) linkStart = selection;
+  }, '矢印でつなぎました');
+  focusCard();
+}
+
+function disconnectAfter(part, index) {
+  const chain = scoreParts[part];
+  if (!chain || index >= chain.length - 1) return;
+  const first = chain[index];
+  changeScore(() => {
+    scoreParts.splice(part + 1, 0, chain.splice(index + 1));
+    selection = { part, index, tone: first.ns.length ? 0 : -1 };
+  }, '矢印を外しました');
+  focusCard();
 }
 
 function arrowBetween(from, to) {
@@ -1113,9 +1152,15 @@ function arrowBetween(from, to) {
 
 function drawConnection(from, to) {
   const line = arrowBetween(from, to);
-  const arrow = document.createElement('span');
+  const editable = tool === 'link';
+  const arrow = document.createElement(editable ? 'button' : 'span');
   arrow.className = 'score-connection';
-  arrow.setAttribute('aria-hidden', 'true');
+  if (editable) {
+    arrow.type = 'button';
+    arrow.setAttribute('aria-label', 'この矢印を外す');
+    arrow.title = 'この矢印を外す';
+    arrow.onclick = () => disconnectAfter(from.event.part, from.event.index);
+  } else arrow.setAttribute('aria-hidden', 'true');
   if (!line) {
     arrow.hidden = true;
     return arrow;
@@ -1127,24 +1172,15 @@ function drawConnection(from, to) {
   return arrow;
 }
 
-$('placement-track').onchange = () => {
-  const part = Number($('placement-track').value);
-  $('placement-track').style.setProperty('--track-color', trackColors[part]);
-  $('placement-surface').setAttribute('aria-label', '旋律' + (part + 1) + 'に置く');
-};
-
 $('placement-surface').onclick = click => {
   const score = $('score');
-  const part = Number($('placement-track').value);
   const layout = scoreLayout(timedParts());
   const bounds = score.getBoundingClientRect();
-  const last = layout[part].at(-1);
   const width = eventWidth({ ns: tool === 'rest' ? [] : [note(pitch)] });
-  const x = click.detail === 0 ? (last ? last.left + last.width + 35 : 12) :
-    Math.max(8, Math.round(click.clientX - bounds.left - width / 2));
-  const y = click.detail === 0 ? (last?.top ?? 12 + part * 142) :
+  const x = click.detail === 0 ? 12 : Math.max(8, Math.round(click.clientX - bounds.left - width / 2));
+  const y = click.detail === 0 ? 12 :
     Math.max(8, Math.min(score.clientHeight - cardHeight, Math.round(click.clientY - bounds.top - 53)));
-  insert(part, x, y, layout);
+  insert(x, y, layout);
 };
 
 function toneButton(event, tone) {
@@ -1174,6 +1210,7 @@ function toneButton(event, tone) {
     button.textContent = 'R';
   }
   button.onclick = click => {
+    if (tool === 'link') return connectCard(at);
     choose(at);
     if (n && lineTools.includes(tool) && click.detail === 0) adjustLine(tool, lineCount * lineDirection);
     if (tool === 'erase' && click.target.dataset.line) adjustLine(click.target.dataset.line, -1);
@@ -1226,19 +1263,21 @@ function render() {
   const layout = scoreLayout(parts);
   score.style.minWidth = Math.max(0, ...layout.flat().map(card => card.left + card.width + 96)) + 'px';
   $('placement-surface').disabled = !placementModes.includes(tool);
-  $('placement-track').onchange();
-  tracks.forEach((track, part) => {
-    const cards = layout[part];
-    track.score.style.setProperty('--track-color', trackColors[part]);
-    track.score.replaceChildren(...cards.flatMap((card, index) => [
+  $('placement-surface').setAttribute('aria-label', tool === 'rest' ? '休符を置く' : '音符を置く');
+  $('score-chains').replaceChildren(...layout.map((cards, part) => {
+    const chain = document.createElement('div');
+    chain.className = 'score-track';
+    chain.style.setProperty('--track-color', chainColor(part, cards.length));
+    chain.append(...cards.flatMap((card, index) => [
       ...(index ? [drawConnection(cards[index - 1], card)] : []),
       drawEvent(card.event, card.left, card.top)
     ]));
-  });
+    return chain;
+  }));
   document.querySelectorAll('[data-tool]').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
   });
-  $('tool-help').textContent = modes[tool];
+  $('tool-help').textContent = linkStart ? '次に鳴らしたい音を押します。Esc で取り消せます。' : modes[tool];
   $('pitch-palette').hidden = !['note', 'chord'].includes(tool);
   $('line-options').hidden = !lineTools.includes(tool);
   $('undo').disabled = !undoStack.length;
@@ -1291,19 +1330,8 @@ function cancelCardDrag() {
 }
 
 function moveCard(at, x, y) {
-  const cards = scoreLayout(timedParts())[at.part];
-  const events = scoreParts[at.part];
-  changeScore(() => {
-    cards.forEach(({ left, top }, index) => Object.assign(events[index], { x: left, y: top }));
-    const [event] = events.splice(at.index, 1);
-    Object.assign(event, { x, y });
-    const after = events.findIndex(other => other.x > x);
-    const index = after < 0 ? events.length : after;
-    events.splice(index, 0, event);
-    selection = { ...at, index };
-  }, '楽譜の位置を変更しました');
-  $('score').querySelector('[data-part="' + at.part + '"][data-index="' + selection.index +
-    '"][data-tone="' + at.tone + '"]')?.focus({ preventScroll: true });
+  changeScore(() => Object.assign(currentEvent(at), { x, y }), '楽譜の位置を変更しました');
+  focusCard();
 }
 
 $('score').addEventListener('pointermove', updateCardDrag);
@@ -1393,7 +1421,10 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
 function removeEvent() {
   if (!currentEvent()) return;
   changeScore(() => {
-    scoreParts[selection.part].splice(selection.index, 1);
+    const { part, index } = selection;
+    const chain = scoreParts[part];
+    const sections = [chain.slice(0, index), chain.slice(index + 1)].filter(events => events.length);
+    scoreParts.splice(part, 1, ...sections);
     selection = undefined;
   }, '枠を削除しました');
 }
@@ -1440,6 +1471,9 @@ for (const axis of ['horizontal', 'vertical']) {
   $('less-' + axis).onclick = () => adjustLine(axis, -1);
 }
 $('remove-event').onclick = removeEvent;
+$('disconnect-next').onclick = () => {
+  if (selection) disconnectAfter(selection.part, selection.index);
+};
 $('remove-tone').onclick = () => {
   const event = currentEvent();
   if (!event || event.ns.length < 2) return;
@@ -1454,9 +1488,10 @@ $('undo').onclick = () => restore(undoStack, redoStack, '元に戻しました')
 $('redo').onclick = () => restore(redoStack, undoStack, 'やり直しました');
 $('twinkle').onclick = () => {
   changeScore(() => {
-    tracks.forEach((track, index) => {
-      scoreParts[index] = parse(twinkle.parts[index] ?? '').map(({ ns, d, chord }) => ({ ns, d, chord }));
-      track.enabled.checked = true;
+    const demo = twinkle.parts.map(source => parse(source).map(({ ns, d, chord }) => ({ ns, d, chord })));
+    scoreParts.splice(0, scoreParts.length, ...demo);
+    scoreLayout(timedParts()).forEach((cards, part) => {
+      cards.forEach(({ left, top }, index) => Object.assign(scoreParts[part][index], { x: left, y: top }));
     });
     $('bpm').value = twinkle.bpm;
     $('score-scroll').scrollLeft = 0;
@@ -1485,7 +1520,10 @@ document.addEventListener('keydown', event => {
     event.preventDefault();
     setTool(modeKeys[key]);
   } else if (key === 'escape') {
-    if (cardDrag) cancelCardDrag();
+    if (linkStart) {
+      linkStart = undefined;
+      render();
+    } else if (cardDrag) cancelCardDrag();
     else if (stroke) finishStroke();
     else setTool('select');
   } else if (lineTools.includes(tool) && (key === '1' || key === '2')) {
