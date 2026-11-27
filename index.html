@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>東暦音楽 | 記譜ガイド</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #192630; background: #f7f5ef; }
+    body { margin: 0; line-height: 1.75; }
+    main { width: min(48rem, calc(100% - 2.5rem)); margin: clamp(2rem, 8vw, 6rem) auto; }
+    h1 { font-size: clamp(2.65rem, 9vw, 4.75rem); line-height: 1.05; margin: 0; letter-spacing: -.04em; }
+    h2 { font-size: 1.4rem; margin: 0 0 .75rem; }
+    section { margin-top: 2.4rem; padding-top: 1.3rem; border-top: 1px solid #d6d8d3; }
+    a { color: #15574e; text-underline-offset: .22em; }
+    .open { display: inline-block; background: #15574e; color: white; padding: .65rem 1.1rem; border-radius: .35rem; text-decoration: none; font-weight: 700; }
+    .open:hover { background: #0c4038; }
+    table { border-collapse: collapse; width: 100%; text-align: left; }
+    th, td { padding: .55rem .7rem; border-bottom: 1px solid #d6d8d3; vertical-align: top; }
+    code { background: #e9ece6; border-radius: .2em; padding: .1em .3em; overflow-wrap: anywhere; }
+    td:first-child { min-width: 7em; }
+    footer { margin-top: 2rem; font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>東暦音楽</h1>
+      <p>6つの基本音を、オクターブとハフターブで重ねる。記譜法を読みながら、2つの旋律で曲を作れます。</p>
+      <a class="open" href="editor.html">エディターを開く</a>
+    </header>
+
+    <section>
+      <h2>音の書き方</h2>
+      <p>基本音は A、B、C、D、E、F。順に 30、32、34、36、38、40 Hz です。音名の左にハフターブ、右にオクターブを書きます。番号はそれぞれ 1〜12 で、1 は省略できます。</p>
+      <table>
+        <thead><tr><th scope="col">入力</th><th scope="col">意味</th></tr></thead>
+        <tbody>
+          <tr><td><code>C</code></td><td>基本音の C（34 Hz）</td></tr>
+          <tr><td><code>C2</code></td><td>オクターブを1つ上げる（×2、68 Hz）</td></tr>
+          <tr><td><code>2C</code></td><td>ハフターブを1つ上げる（×π、約106.81 Hz）</td></tr>
+          <tr><td><code>2A3#g</code></td><td>第2ハフターブ・第3オクターブの A に通常変化とソフト変化を付けた音</td></tr>
+        </tbody>
+      </table>
+      <p><code>#</code> / <code>b</code> は倍率をかける前の基本音に +1 / −1 Hz。<code>g</code> / <code>p</code> は倍率をかけた後の周波数に +1 / −1 Hz。両方付けるときは通常変化を先に書きます。</p>
+      <p>楽譜の横線はオクターブ、縦線はハフターブ、弧は通常変化、∧・∨ はソフト変化を表します。基本音 A の記号は丸です。</p>
+    </section>
+
+    <section>
+      <h2>拍・和音・休符</h2>
+      <p>音は <code>→</code>、<code>-&gt;</code>、または空白で区切ります。長さを省略すると1拍です。</p>
+      <table>
+        <thead><tr><th scope="col">入力</th><th scope="col">意味</th></tr></thead>
+        <tbody>
+          <tr><td><code>A3:0.5</code></td><td>A3 を半拍鳴らす</td></tr>
+          <tr><td><code>(A3 C3 E3):2</code></td><td>3音を同じ拍から2拍鳴らす</td></tr>
+          <tr><td><code>R:2</code></td><td>2拍休む</td></tr>
+        </tbody>
+      </table>
+      <p>りつとの旋律例を入力欄に貼ると、そのまま再生できます。</p>
+      <p><code>A5 → C5 → B5 → 2B3:2 → A5 → A5 → D5 → E5 → (3A3 B5)</code></p>
+    </section>
+
+    <section>
+      <h2>伴奏を付ける</h2>
+      <p>主旋律を「旋律1」、伴奏を「旋律2」に入力します。どちらも同じ拍から始まり、音量や再生の有無を調整できます。「きらきら星（ハフターブ編）」を読み込むと、入力例を再生できます。</p>
+      <p>完成した曲は WAV、楽譜は PNG で保存できます。楽譜を画像としてコピーするボタンもあります。</p>
+    </section>
+
+    <section>
+      <h2>ピアノ音源</h2>
+      <p><a href="https://sfzinstruments.github.io/pianos/salamander/">Salamander Grand Piano V3</a>（録音 Alexander Holm、Yamaha C5）。
+      <a href="https://github.com/Tonejs/audio/tree/master/salamander">Tone.js 配布の MP3</a>を内蔵し、再生時に音高と音量を調整しています。
+      音源ライセンスは <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> です。</p>
+    </section>
+    <footer><a class="open" href="editor.html">エディターを開く</a></footer>
+  </main>
+</body>
+</html>
