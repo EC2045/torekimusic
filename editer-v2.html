@@ -96,6 +96,9 @@
   .placement-surface:hover:not(:disabled) { filter: none; }
   .placement-surface:disabled { opacity: 1; }
   .score-step { position: absolute; z-index: 1; padding: 0; }
+  .settings-card { width: 158px; min-height: 102px; display: grid; place-content: center; gap: .25rem; text-align: center; background: #edf4ef; }
+  .settings-card strong { font-size: .82rem; }
+  .mode-select .settings-card { cursor: grab; }
   .score-step .event { border-top: 3px solid var(--track-color); }
   .score-connection { position: absolute; height: 2px; background: var(--track-color); transform-origin: left center; pointer-events: none; }
   .score-connection::after { content: ""; position: absolute; right: 0; top: -2px; width: 6px; height: 6px; border-top: 2px solid var(--track-color); border-right: 2px solid var(--track-color); transform: rotate(45deg); }
@@ -135,6 +138,7 @@
       <div class="tool-row" aria-label="編集モード">
         <button type="button" data-tool="select" aria-pressed="false" aria-keyshortcuts="V">選択 <kbd>V</kbd></button>
         <button type="button" data-tool="note" aria-pressed="false" aria-keyshortcuts="N">音符 <kbd>N</kbd></button>
+        <button type="button" data-tool="settings" aria-pressed="false" aria-keyshortcuts="B">楽器・BPM <kbd>B</kbd></button>
         <button type="button" data-tool="link" aria-pressed="false" aria-keyshortcuts="L">矢印 <kbd>L</kbd></button>
         <button type="button" data-tool="horizontal" aria-pressed="false" aria-keyshortcuts="H">横線 <kbd>H</kbd></button>
         <button type="button" data-tool="vertical" aria-pressed="false" aria-keyshortcuts="J">縦線 <kbd>J</kbd></button>
@@ -170,7 +174,11 @@
     <div id="inspector" class="inspector" hidden>
       <p id="selection-info"></p>
       <div class="tool-row">
-        <label>拍数 <select id="duration"></select></label>
+        <label id="duration-control">拍数 <select id="duration"></select></label>
+        <div class="tool-row" id="block-controls" hidden>
+          <label>楽器 <select id="block-wave"></select></label>
+          <label>BPM <input id="block-bpm" type="number" min="20" max="300" step="any"></label>
+        </div>
         <button type="button" id="remove-event">この枠を削除</button>
         <button type="button" id="disconnect-next">次への矢印を外す</button>
       </div>
@@ -189,8 +197,8 @@
       <button class="primary" id="play">▶ 再生</button>
       <button id="stop">■ 停止</button>
       <button id="checkchord">全和音を分解して試聴</button>
-      <label>BPM <input id="bpm" type="number" min="20" max="300" value="110"></label>
-      <label>音色 <select id="wave">
+      <label>デフォルトBPM <input id="bpm" type="number" min="20" max="300" value="110"></label>
+      <label>デフォルト音色 <select id="wave">
         <option value="piano">グランドピアノ（実録音）</option>
         <optgroup label="合成楽器">
           <option value="electric-piano">エレクトリックピアノ</option>
@@ -489,15 +497,15 @@ async function loadSounds(context, notes, wave) {
   return sounds;
 }
 
-async function prepareAudio(notes, id) {
+async function prepareAudio(pianoNotes, id) {
   const wave = $('wave').value;
   const volume = Number($('vol').value);
   const voicing = $('voicing').value;
   audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
   await audioContext.resume();
   if (playbackId !== id) return null;
-  if (wave === 'piano') status('ピアノ音源を準備中');
-  const sounds = await loadSounds(audioContext, notes, wave);
+  if (pianoNotes.length) status('ピアノ音源を準備中');
+  const sounds = await loadSounds(audioContext, pianoNotes, 'piano');
   return { context: audioContext, wave, sounds, volume, voicing, skipped: 0, fallback: 0 };
 }
 
@@ -628,11 +636,11 @@ function playbackDetails(sound) {
   return details.length ? '（' + details.join('、') + '）' : '';
 }
 
-async function withAudio(notes, play) {
+async function withAudio(pianoNotes, play) {
   stop();
   const id = playbackId;
   try {
-    const sound = await prepareAudio(notes, id);
+    const sound = await prepareAudio(pianoNotes, id);
     if (id === playbackId && sound) play(sound);
   } catch (error) {
     if (id !== playbackId) return;
@@ -643,10 +651,12 @@ async function withAudio(notes, play) {
 
 function inspectChords(chords) {
   if (!chords.length) return;
-  return withAudio(chords.flatMap(e => e.ns), sound => {
+  const pianoNotes = chords.filter(event => event.wave === 'piano').flatMap(event => event.ns);
+  return withAudio(pianoNotes, sound => {
     const { context, voicing } = sound;
     let time = context.currentTime + .06;
     for (const event of chords) {
+      sound.wave = event.wave;
       event.ns.forEach((n, index) => {
         if (scheduleTone(sound, n, time, .55) !== undefined) {
           atAudioTime(context, time, () => {
@@ -673,23 +683,42 @@ function inspectChords(chords) {
   });
 }
 
-function scheduleParts(sound, parts, bpm, start, accompaniment, onEvent) {
+function playbackParts(parts, bpm, wave) {
+  return parts.map(events => {
+    let elapsed = 0;
+    let settings = { bpm, wave };
+    const timeline = [];
+    for (const event of events) {
+      if (event.settings) {
+        settings = event.settings;
+        continue;
+      }
+      const seconds = event.d * 60 / settings.bpm;
+      timeline.push({ ...event, time: elapsed, seconds, wave: settings.wave });
+      elapsed += seconds;
+    }
+    return timeline;
+  });
+}
+
+function scheduleParts(sound, parts, start, accompaniment, onEvent) {
   let end = start;
-  const secondsPerBeat = 60 / bpm;
   const volume = sound.volume;
+  const originalWave = sound.wave;
   parts.forEach((events, part) => {
     sound.volume = volume * accompaniment[part];
     let trackEnd = start;
     for (const event of events) {
-      const time = start + event.beat * secondsPerBeat;
-      const duration = event.d * secondsPerBeat;
-      trackEnd = time + duration;
-      end = Math.max(end, scheduleChord(sound, event.ns, time, duration, sound.voicing));
+      const time = start + event.time;
+      sound.wave = event.wave;
+      trackEnd = time + event.seconds;
+      end = Math.max(end, scheduleChord(sound, event.ns, time, event.seconds, sound.voicing));
       onEvent?.(part, time, event.index);
     }
     if (events.length) onEvent?.(part, trackEnd);
   });
   sound.volume = volume;
+  sound.wave = originalWave;
   return end;
 }
 
@@ -703,10 +732,12 @@ $('play').onclick = () => {
     return;
   }
   const { parts, bpm, accompaniment } = performance;
-  return withAudio(parts.flatMap(events => events.flatMap(event => event.ns)), sound => {
+  const timeline = playbackParts(parts, bpm, $('wave').value);
+  const pianoNotes = timeline.flat().filter(event => event.wave === 'piano').flatMap(event => event.ns);
+  return withAudio(pianoNotes, sound => {
     const { context } = sound;
     $('score-scroll').scrollLeft = 0;
-    const end = scheduleParts(sound, parts, bpm, context.currentTime + .08, accompaniment,
+    const end = scheduleParts(sound, timeline, context.currentTime + .08, accompaniment,
       (part, time, index) => atAudioTime(context, time, () => highlight(part, index)));
     status('再生中' + playbackDetails(sound));
     atAudioTime(context, end + .015, () => {
@@ -719,12 +750,12 @@ $('score-details').onchange = event => {
   $('score').classList.toggle('show-details', event.currentTarget.checked);
 };
 $('checkchord').onclick = () => {
-  return inspectChords(timedParts().flat().filter(event => event.ns.length > 1));
+  return inspectChords(playbackParts(timedParts(), 110, $('wave').value).flat().filter(event => event.ns.length > 1));
 };
 function currentPerformance() {
   const bpm = $('bpm').valueAsNumber;
   const parts = timedParts();
-  if (!parts.some(events => events.length)) {
+  if (!parts.some(events => events.some(event => !event.settings))) {
     throw Error('楽譜に音符を置いてください');
   }
   if (!Number.isFinite(bpm) || bpm < 20 || bpm > 300) throw Error('BPMは20〜300');
@@ -797,22 +828,24 @@ function encodeWav(audio, wave) {
 
 async function renderWav({ parts, bpm, accompaniment, wave, volume, voicing }) {
   const sampleRate = 44100;
-  const lastBeat = Math.max(...parts.map(events => {
+  const timeline = playbackParts(parts, bpm, wave);
+  const lastTime = Math.max(0, ...timeline.map(events => {
     const last = events.at(-1);
-    return last ? last.beat + last.d : 0;
+    return last ? last.time + last.seconds : 0;
   }));
   const start = .08;
-  const frames = Math.ceil((lastBeat * 60 / bpm + start + .33) * sampleRate);
+  const frames = Math.ceil((lastTime + start + .33) * sampleRate);
   const OfflineAudio = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   if (!OfflineAudio) throw Error('このブラウザではWAVを書き出せません');
   const context = new OfflineAudio(2, frames, sampleRate);
   const notes = parts.flatMap(events => events.flatMap(event => event.ns));
-  const sounds = await loadSounds(context, notes, wave);
+  const pianoNotes = timeline.flat().filter(event => event.wave === 'piano').flatMap(event => event.ns);
+  const sounds = await loadSounds(context, pianoNotes, 'piano');
   const sound = { context, sounds, wave, volume, voicing, skipped: 0, fallback: 0 };
-  scheduleParts(sound, parts, bpm, start, accompaniment);
+  scheduleParts(sound, timeline, start, accompaniment);
   if (notes.length && sound.skipped === notes.length) throw Error('すべての音が再生範囲外です');
   const audio = await context.startRendering();
-  return { blob: encodeWav(audio, wave), details: playbackDetails(sound) };
+  return { blob: encodeWav(audio, pianoNotes.length ? 'piano' : 'sine'), details: playbackDetails(sound) };
 }
 
 function captureScore() {
@@ -891,6 +924,13 @@ function scorePng({ parts, title, details, bpm }) {
   }
 
   function paintEvent(event, x, top) {
+    if (event.settings) {
+      pen.fillStyle = '#15252c';
+      pen.font = 'bold 12px system-ui, sans-serif';
+      pen.fillText(instrumentLabel(event.settings.wave), x + 80, top + 45, 148);
+      pen.fillText(event.settings.bpm + ' BPM', x + 80, top + 65);
+      return;
+    }
     const notes = event.ns.map(n => ({ n, span: glyphWidth(n) }));
     const innerWidth = notes.length ? notes.reduce((sum, n) => sum + n.span, 0) : 46;
     const symbolWidth = innerWidth + (event.chord ? 20 : 0);
@@ -1026,14 +1066,15 @@ const modes = {
   select: '音符・和音・休符をドラッグして移動。クリックすると設定が表示されます。',
   link: '始点、終点の順に押すと矢印でつながります。矢印を押すと外せます。',
   note: 'A〜Fを選び、置きたい位置を楽譜の中で押します。',
+  settings: '楽譜を押して楽器・BPMブロックを置きます。矢印で後ろの音符につなげます。',
   horizontal: '音符を押すか、複数の音符をなぞって横線を変えます。',
   vertical: '音符を押すか、複数の音符をなぞって縦線を変えます。',
   erase: '消したい線をタップするか、音符を選んで「−横線」「−縦線」を押します。',
   rest: '楽譜の置きたい位置を押して休符を置きます。',
   chord: 'A〜Fを選び、楽譜に音符を置くか、音符を押して構成音を足します。'
 };
-const modeKeys = { v: 'select', l: 'link', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
-const placementModes = ['note', 'rest', 'chord'];
+const modeKeys = { v: 'select', b: 'settings', l: 'link', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
+const placementModes = ['note', 'rest', 'chord', 'settings'];
 const trackColors = ['#176354', '#255a9b', '#8c4a76'];
 const chainColor = (part, length) => length > 1 ? trackColors[part % trackColors.length] : '#627d73';
 const cardHeight = 132;
@@ -1155,6 +1196,14 @@ function updateSelection() {
   });
   if (!event) return;
   $('selection-info').textContent = n ? n.s + ' · ' + Number(n.f.toFixed(3)) + ' Hz' : '休符';
+  $('duration-control').hidden = Boolean(event.settings);
+  $('block-controls').hidden = !event.settings;
+  if (event.settings) {
+    $('selection-info').textContent = '楽器・BPMブロック';
+    $('block-wave').value = event.settings.wave;
+    $('block-bpm').value = event.settings.bpm;
+    return;
+  }
   $('duration').value = String(event.d);
   if (!n) return;
   $('pitch-name').value = n.n;
@@ -1167,7 +1216,12 @@ function updateSelection() {
   $('remove-tone').hidden = event.ns.length < 2;
 }
 
+function instrumentLabel(wave) {
+  return Array.from($('wave').options).find(option => option.value === wave)?.textContent ?? wave;
+}
+
 function eventWidth(event) {
+  if (event.settings) return 160;
   const symbols = event.ns.length ? event.ns.reduce((width, n) => width + glyphWidth(n), 0) : 52;
   return symbols + (event.chord ? 20 : 2);
 }
@@ -1185,9 +1239,17 @@ function scoreLayout(parts) {
   });
 }
 
+function newCard() {
+  if (tool === 'settings') {
+    const bpm = $('bpm').valueAsNumber;
+    return { ns: [], d: 0, chord: false, settings: { wave: $('wave').value, bpm: validBpm(bpm) ? bpm : 110 } };
+  }
+  return { ns: tool === 'rest' ? [] : [note(pitch)], d: 1, chord: false };
+}
+
 function insert(x, y, layout) {
-  const ns = tool === 'rest' ? [] : [note(pitch)];
-  const newEvent = { ns, d: 1, chord: false };
+  const newEvent = newCard();
+  const { ns } = newEvent;
   const width = eventWidth(newEvent);
   // Keep notes readable by moving a new note past any card it would cover.
   for (const card of layout.flat().sort((a, b) => a.left - b.left)) {
@@ -1199,7 +1261,7 @@ function insert(x, y, layout) {
   changeScore(() => {
     scoreParts.push([{ ...newEvent, x, y }]);
     selection = { part, index: 0, tone: ns.length ? 0 : -1 };
-  }, ns.length ? pitch + ' を追加' : '休符を追加');
+  }, newEvent.settings ? '楽器・BPMブロックを追加' : ns.length ? pitch + ' を追加' : '休符を追加');
   focusCard();
 }
 
@@ -1287,7 +1349,7 @@ $('placement-surface').onclick = click => {
   const score = $('score');
   const layout = scoreLayout(timedParts());
   const bounds = score.getBoundingClientRect();
-  const width = eventWidth({ ns: tool === 'rest' ? [] : [note(pitch)] });
+  const width = eventWidth(newCard());
   const x = click.detail === 0 ? 12 : Math.max(8, Math.round(click.clientX - bounds.left - width / 2));
   const y = click.detail === 0 ? 12 :
     Math.max(8, Math.min(score.clientHeight - cardHeight, Math.round(click.clientY - bounds.top - 53)));
@@ -1298,13 +1360,18 @@ function toneButton(event, tone) {
   const n = event.ns[tone];
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = n ? 'note-cell' : 'rest-cell';
+  button.className = event.settings ? 'settings-card' : n ? 'note-cell' : 'rest-cell';
   button.dataset.part = event.part;
   button.dataset.index = event.index;
   button.dataset.tone = tone;
   const at = { part: event.part, index: event.index, tone };
   button.setAttribute('aria-label', n ? n.s : '休符');
-  if (n) {
+  if (event.settings) {
+    const name = document.createElement('strong');
+    name.textContent = instrumentLabel(event.settings.wave);
+    button.append(name, event.settings.bpm + ' BPM');
+    button.setAttribute('aria-label', '楽器・BPM ' + name.textContent + ' ' + event.settings.bpm);
+  } else if (n) {
     button.append(glyph(n));
     const svg = button.querySelector('svg');
     svg.querySelectorAll('path[data-axis]').forEach(path => {
@@ -1325,7 +1392,7 @@ function toneButton(event, tone) {
     choose(at);
     if (n && lineTools.includes(tool) && click.detail === 0) adjustLine(tool, lineCount * lineDirection);
     if (tool === 'erase' && click.target.dataset.line) adjustLine(click.target.dataset.line, -1);
-    if (tool === 'chord') {
+    if (tool === 'chord' && !event.settings) {
       if (event.ns.length >= 8) return status('和音は8音までです');
       changeScore(() => {
         const original = currentEvent();
@@ -1353,7 +1420,7 @@ function drawEvent(event, left, top) {
   group.classList.toggle('chord', event.chord);
   group.append(...(event.ns.length ? event.ns.map((_, i) => toneButton(event, i)) : [toneButton(event, -1)]));
   item.append(group);
-  if (event.d !== 1) {
+  if (!event.settings && event.d !== 1) {
     const beats = document.createElement('small');
     beats.className = 'beats';
     beats.textContent = String(event.d);
@@ -1376,7 +1443,7 @@ function render() {
   score.style.minWidth = allCards.reduce((width, card) => Math.max(width, card.left + card.width + 96), 0) + 'px';
   score.style.minHeight = allCards.reduce((height, card) => Math.max(height, card.top + cardHeight + 8), 450) + 'px';
   $('placement-surface').disabled = !placementModes.includes(tool);
-  $('placement-surface').setAttribute('aria-label', tool === 'rest' ? '休符を置く' : '音符を置く');
+  $('placement-surface').setAttribute('aria-label', tool === 'settings' ? '楽器・BPMブロックを置く' : tool === 'rest' ? '休符を置く' : '音符を置く');
   $('score-chains').replaceChildren(...layout.map((cards, part) => {
     const chain = document.createElement('div');
     chain.className = 'score-track';
@@ -1568,6 +1635,23 @@ for (const n of Object.keys(bases)) {
   };
   $('pitch-palette').append(button);
 }
+$('block-wave').replaceChildren(...Array.from($('wave').children, option => option.cloneNode(true)));
+function validBpm(bpm) {
+  return Number.isFinite(bpm) && bpm >= 20 && bpm <= 300;
+}
+
+function updateBlock() {
+  const event = currentEvent();
+  if (!event?.settings) return;
+  const bpm = $('block-bpm').valueAsNumber;
+  if (!validBpm(bpm)) {
+    $('block-bpm').value = event.settings.bpm;
+    return status('BPMは20〜300', true);
+  }
+  changeScore(() => { event.settings = { wave: $('block-wave').value, bpm }; });
+}
+$('block-wave').onchange = updateBlock;
+$('block-bpm').onchange = updateBlock;
 const durations = [...new Set([.25, .5, .75, 1.25, 1.5, 1.75, 2.5, ...Array.from({ length: 64 }, (_, i) => i + 1)])].sort((a, b) => a - b);
 for (const duration of durations) $('duration').add(new Option(String(duration), duration));
 
@@ -1627,7 +1711,7 @@ $('load-preset').onclick = () => {
 function encodeScoreText() {
   const score = captureScore();
   const chains = scoreLayout(score.parts).map(cards => cards.map(({ event, left, top }) => ({
-    notes: event.ns.map(n => n.s), beats: event.d, x: left, y: top, ...(event.chord ? { chord: true } : {})
+    notes: event.ns.map(n => n.s), beats: event.d, x: left, y: top, ...(event.settings ? { settings: event.settings } : {}), ...(event.chord ? { chord: true } : {})
   })));
   const bpm = Number.isFinite(score.bpm) && score.bpm >= 20 && score.bpm <= 300 ? score.bpm : 110;
   return JSON.stringify({
@@ -1659,10 +1743,19 @@ function decodeScoreText(input) {
     if (!Array.isArray(chain) || !chain.length) throw Error('空の音符列があります');
     return chain.map(event => {
       if (!event || !Array.isArray(event.notes) || event.notes.some(token => typeof token !== 'string' || token.length > 10) ||
-          !Number.isFinite(event.beats) || event.beats <= 0 || event.beats > 64 ||
+          !Number.isFinite(event.beats) || event.beats < 0 || event.beats > 64 ||
           ![event.x, event.y].every(value => Number.isFinite(value) && value >= 0 && value <= 1000000)) {
         throw Error('音符・拍数・位置を確認してください');
       }
+      if (event.settings !== undefined) {
+        const { wave, bpm } = event.settings ?? {};
+        if (event.notes.length || event.beats !== 0 || !validBpm(bpm) ||
+            !Array.from($('wave').options).some(option => option.value === wave)) {
+          throw Error('楽器・BPMブロックを確認してください');
+        }
+        return { ns: [], d: 0, chord: false, x: event.x, y: event.y, settings: { wave, bpm } };
+      }
+      if (!event.beats) throw Error('拍数を確認してください');
       return { ns: event.notes.map(note), d: event.beats, chord: event.notes.length > 1 || (event.notes.length === 1 && event.chord === true), x: event.x, y: event.y };
     });
   });
