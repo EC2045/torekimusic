@@ -192,6 +192,16 @@
       <label>BPM <input id="bpm" type="number" min="20" max="300" value="110"></label>
       <label>音色 <select id="wave">
         <option value="piano">グランドピアノ（実録音）</option>
+        <optgroup label="合成楽器">
+          <option value="electric-piano">エレクトリックピアノ</option>
+          <option value="nylon-guitar">ナイロン弦ギター</option>
+          <option value="harp">ハープ</option>
+          <option value="violin">バイオリン</option>
+          <option value="flute">フルート</option>
+          <option value="clarinet">クラリネット</option>
+          <option value="pipe-organ">パイプオルガン</option>
+          <option value="marimba">マリンバ</option>
+        </optgroup>
         <option value="clear">和音確認用・持続音</option>
         <option value="sine">正弦波</option>
         <option value="triangle">三角波</option>
@@ -491,6 +501,32 @@ async function prepareAudio(notes, id) {
   return { context: audioContext, wave, sounds, volume, voicing, skipped: 0, fallback: 0 };
 }
 
+// Attack, decay and release are in seconds. Harmonics start at the fundamental.
+const instruments = {
+  'electric-piano': { harmonics: [1, .2, .34, .06, .11], attack: .008, decay: .36, sustain: .22, release: .17, gain: .68 },
+  'nylon-guitar': { harmonics: [1, .64, .34, .18, .10, .055, .025], attack: .004, decay: .24, sustain: .09, release: .11, gain: .70 },
+  harp: { harmonics: [1, .4, .19, .04, .07, .012], attack: .005, decay: .47, sustain: .17, release: .23, gain: .66 },
+  violin: { harmonics: [1, .78, .63, .45, .32, .24, .19, .16, .13, .11, .09, .075], attack: .075, decay: .14, sustain: .83, release: .13, gain: .46 },
+  flute: { harmonics: [1, .12, .045, .018], attack: .058, decay: .1, sustain: .8, release: .09, gain: .66 },
+  clarinet: { harmonics: [1, .04, .58, .025, .29, .015, .17, .008, .09], attack: .041, decay: .10, sustain: .78, release: .08, gain: .54 },
+  'pipe-organ': { harmonics: [1, .72, .25, .4, .12, .05, .075, .22], attack: .016, decay: .08, sustain: .95, release: .085, gain: .53 },
+  marimba: { harmonics: [1, .025, .015, .42, .018], attack: .003, decay: .20, sustain: .03, release: .075, gain: .74 }
+};
+const instrumentWaves = new WeakMap();
+
+function setInstrumentWave(context, source, name, frequency) {
+  const harmonics = instruments[name].harmonics;
+  const count = Math.min(harmonics.length, Math.floor(context.sampleRate / 2 / frequency));
+  if (!instrumentWaves.has(context)) instrumentWaves.set(context, new Map());
+  const cache = instrumentWaves.get(context);
+  const key = name + '/' + count;
+  if (!cache.has(key)) {
+    const imaginary = new Float32Array([0, ...harmonics.slice(0, count)]);
+    cache.set(key, context.createPeriodicWave(new Float32Array(imaginary.length), imaginary));
+  }
+  source.setPeriodicWave(cache.get(key));
+}
+
 function scheduleTone(sound, n, start, duration, count = 1, pan = 0) {
   const { context, wave, sounds, volume } = sound;
   if (!availablePitch(context, n.f)) {
@@ -517,6 +553,19 @@ function scheduleTone(sound, n, start, duration, count = 1, pan = 0) {
     envelope.gain.linearRampToValueAtTime(gain, Math.min(fade, start + .002));
     envelope.gain.setValueAtTime(gain, fade);
     if (end > fade) envelope.gain.linearRampToValueAtTime(0, end);
+  } else if (Object.hasOwn(instruments, wave)) {
+    const { attack, decay, sustain, release, gain } = instruments[wave];
+    setInstrumentWave(context, source, wave, n.f);
+    source.frequency.setValueAtTime(n.f, start);
+    const peak = start + Math.min(attack, duration / 3);
+    const decayEnd = Math.min(noteOff, peak + decay);
+    const heldLevel = level * gain * (1 - (1 - sustain) * (decayEnd - peak) / decay);
+    end = noteOff + release;
+    envelope.gain.setValueAtTime(0, start);
+    envelope.gain.linearRampToValueAtTime(level * gain, peak);
+    envelope.gain.linearRampToValueAtTime(heldLevel, decayEnd);
+    if (decayEnd < noteOff) envelope.gain.setValueAtTime(heldLevel, noteOff);
+    envelope.gain.linearRampToValueAtTime(0, end);
   } else {
     if (wave === 'piano') sound.fallback++;
     source.type = wave === 'piano' || wave === 'clear' ? 'sine' : wave;
