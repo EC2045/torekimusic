@@ -220,7 +220,7 @@
       <p>f = (基本音 + 通常変化) × π^(h−1) × 2^(o−1) + ソフト変化<br>
       A=30, B=32, C=34, D=36, E=38, F=40 Hz<br>
       π = 3.141592653589793238462653（BigIntで計算）</p>
-      <p>横線はオクターブ、縦線はハフターブ。数字の 2 はギザギザ線、3 は点線で表します。弧は通常変化、∧と∨はソフト変化です。</p>
+      <p>横線はオクターブ、縦線はハフターブ。ギザギザ線1本は 2、点線1本は 3。線の値を向きごとに足します。番号が 1 のときは線を省きます。弧は通常変化、∧と∨はソフト変化です。</p>
       <p>ピアノ録音を内蔵。録音の音域から大きく外れる音は正弦波で再生する。
          音源は <a href="https://sfzinstruments.github.io/pianos/salamander/">Salamander Grand Piano V3</a>（Alexander Holm、Yamaha C5）。
          <a href="https://github.com/Tonejs/audio/tree/master/salamander">Tone.js 配布の MP3</a>を使用し、再生時に音高と音量を調整。
@@ -344,28 +344,32 @@ function glyphWidth(n) {
   return Math.max(62, 24 + n.h * 8);
 }
 
-function registerPaths(value, axis, start, end, fixed, spacing) {
-  const point = (along, across) => axis === 'horizontal' ? [along, across] : [across, along];
-  const straight = across => `M ${point(start, across).join(' ')} L ${point(end, across).join(' ')}`;
+function registerPaths(value, axis, start, end, fixed) {
   if (value === 1) return [];
-  if (value === 2) {
-    const segments = Math.max(2, Math.round((end - start) / 5));
-    const bends = Array.from({ length: segments - 1 }, (_, index) =>
-      point(start + (end - start) * (index + 1) / segments, fixed + (index % 2 ? 2 : -2)));
-    const points = [point(start, fixed), ...bends, point(end, fixed)];
-    return [{ d: 'M ' + points.map(p => p.join(' ')).join(' L '), axis }];
-  }
-  if (value === 3) return [{ d: straight(fixed), axis, dotted: true }];
-  return Array.from({ length: value - 1 }, (_, i) => ({
-    d: straight(fixed + spacing * i), axis
-  }));
+  // Use as many threes as possible while leaving an even remainder.
+  const dots = Math.floor(value / 3) - (value % 3 === 1 ? 1 : 0);
+  const zigzags = (value - dots * 3) / 2;
+  const count = dots + zigzags;
+  const point = (along, across) => axis === 'horizontal' ? [along, across] : [across, along];
+  const segments = Math.max(2, Math.round((end - start) / 5));
+  return Array.from({ length: count }, (_, index) => {
+    const across = fixed + (axis === 'vertical' ? index - (count - 1) / 2 : index) * 7;
+    const dotted = index < dots;
+    const points = [point(start, across)];
+    if (!dotted) {
+      for (let bend = 1; bend < segments; bend++) {
+        points.push(point(start + (end - start) * bend / segments, across + (bend % 2 ? -2 : 2)));
+      }
+    }
+    points.push(point(end, across));
+    return { d: 'M ' + points.map(p => p.join(' ')).join(' L '), axis, dotted };
+  });
 }
 
 function notePaths(n, width, x, y) {
   const paths = [
-    ...registerPaths(n.o, 'horizontal', 5, width - 5, y - 12, 3),
-    ...registerPaths(n.h, 'vertical', 23, n.h <= 3 ? y - 10 : 78,
-      n.h <= 3 ? x : x - (n.h - 2) * 3.5, 7)
+    ...registerPaths(n.o, 'horizontal', 5, width - 5, y - 12),
+    ...registerPaths(n.h, 'vertical', 23, y - 10, x)
   ];
   if (n.a) paths.push({ d: '#♯'.includes(n.a)
     ? `M ${x - 25} 42 Q ${x} 0 ${x + 25} 42`
