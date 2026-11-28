@@ -220,7 +220,7 @@
       <p>f = (基本音 + 通常変化) × π^(h−1) × 2^(o−1) + ソフト変化<br>
       A=30, B=32, C=34, D=36, E=38, F=40 Hz<br>
       π = 3.141592653589793238462653（BigIntで計算）</p>
-      <p>横線＝オクターブ、縦線＝ハフターブ、弧＝通常変化、∧と∨＝ソフト変化。</p>
+      <p>横線はオクターブ、縦線はハフターブ。数字の 2 はギザギザ線、3 は点線で表します。弧は通常変化、∧と∨はソフト変化です。</p>
       <p>ピアノ録音を内蔵。録音の音域から大きく外れる音は正弦波で再生する。
          音源は <a href="https://sfzinstruments.github.io/pianos/salamander/">Salamander Grand Piano V3</a>（Alexander Holm、Yamaha C5）。
          <a href="https://github.com/Tonejs/audio/tree/master/salamander">Tone.js 配布の MP3</a>を使用し、再生時に音高と音量を調整。
@@ -344,21 +344,35 @@ function glyphWidth(n) {
   return Math.max(62, 24 + n.h * 8);
 }
 
+function registerPaths(value, axis, start, end, fixed, spacing) {
+  const point = (along, across) => axis === 'horizontal' ? [along, across] : [across, along];
+  const straight = across => `M ${point(start, across).join(' ')} L ${point(end, across).join(' ')}`;
+  if (value === 1) return [];
+  if (value === 2) {
+    const segments = Math.max(2, Math.round((end - start) / 5));
+    const bends = Array.from({ length: segments - 1 }, (_, index) =>
+      point(start + (end - start) * (index + 1) / segments, fixed + (index % 2 ? 2 : -2)));
+    const points = [point(start, fixed), ...bends, point(end, fixed)];
+    return [{ d: 'M ' + points.map(p => p.join(' ')).join(' L '), axis }];
+  }
+  if (value === 3) return [{ d: straight(fixed), axis, dotted: true }];
+  return Array.from({ length: value - 1 }, (_, i) => ({
+    d: straight(fixed + spacing * i), axis
+  }));
+}
+
 function notePaths(n, width, x, y) {
-  const paths = [];
-  for (let i = 0; i < n.o - 1; i++) {
-    paths.push(`M 5 ${y - 12 + i * 3} H ${width - 5}`);
-  }
-  for (let i = 0; i < n.h - 1; i++) {
-    const column = x + (i - (n.h - 2) / 2) * 7;
-    paths.push(`M ${column} 23 V ${n.h === 2 ? y - 12 : 78}`);
-  }
-  if (n.a) paths.push('#♯'.includes(n.a)
+  const paths = [
+    ...registerPaths(n.o, 'horizontal', 5, width - 5, y - 12, 3),
+    ...registerPaths(n.h, 'vertical', 23, n.h <= 3 ? y - 10 : 78,
+      n.h <= 3 ? x : x - (n.h - 2) * 3.5, 7)
+  ];
+  if (n.a) paths.push({ d: '#♯'.includes(n.a)
     ? `M ${x - 25} 42 Q ${x} 0 ${x + 25} 42`
-    : `M ${x - 25} 66 Q ${x} 99 ${x + 25} 66`);
-  if (n.t) paths.push(n.t === 'g'
+    : `M ${x - 25} 66 Q ${x} 99 ${x + 25} 66` });
+  if (n.t) paths.push({ d: n.t === 'g'
     ? `M ${x - 30} 32 L ${x} 4 L ${x + 30} 32`
-    : `M ${x - 30} 73 L ${x} 97 L ${x + 30} 73`);
+    : `M ${x - 30} 73 L ${x} 97 L ${x + 30} 73` });
   return paths;
 }
 
@@ -366,7 +380,8 @@ function glyph(n) {
   const width = glyphWidth(n);
   const x = width / 2;
   const y = 55;
-  const paths = notePaths(n, width, x, y).map(path => `<path d="${path}"/>`);
+  const paths = notePaths(n, width, x, y).map(({ d, axis, dotted }) =>
+    `<path d="${d}"${axis ? ' data-axis="' + axis + '"' : ''}${dotted ? ' stroke-dasharray="0 4" stroke-linecap="round"' : ''}/>`);
   const el = document.createElement('span');
   el.className = 'note';
   el.title = n.exact + ' Hz';
@@ -792,7 +807,13 @@ function scorePng({ parts, title, details, bpm }) {
     pen.translate(x + (span - glyph) / 2, top);
     pen.strokeStyle = '#15252c';
     pen.lineWidth = 1.4;
-    for (const path of notePaths(n, glyph, glyph / 2, 55)) pen.stroke(new Path2D(path));
+    for (const { d, dotted } of notePaths(n, glyph, glyph / 2, 55)) {
+      pen.setLineDash(dotted ? [0, 4] : []);
+      pen.lineCap = dotted ? 'round' : 'butt';
+      pen.stroke(new Path2D(d));
+    }
+    pen.setLineDash([]);
+    pen.lineCap = 'butt';
     if (n.n === 'A') {
       pen.beginPath();
       pen.arc(glyph / 2, 55, 8, 0, 2 * Math.PI);
@@ -1233,11 +1254,11 @@ function toneButton(event, tone) {
   if (n) {
     button.append(glyph(n));
     const svg = button.querySelector('svg');
-    const paths = Array.from(svg.querySelectorAll('g path'));
-    paths.slice(0, n.o + n.h - 2).forEach((path, index) => {
+    svg.querySelectorAll('path[data-axis]').forEach(path => {
       const hit = path.cloneNode();
       hit.classList.add('line-hit');
-      hit.dataset.line = index < n.o - 1 ? 'horizontal' : 'vertical';
+      hit.dataset.line = path.dataset.axis;
+      hit.removeAttribute('stroke-dasharray');
       hit.setAttribute('stroke', 'transparent');
       hit.setAttribute('stroke-width', '9');
       path.after(hit);
