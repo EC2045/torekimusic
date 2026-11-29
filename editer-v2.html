@@ -95,6 +95,9 @@
   .placement-surface { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; background: transparent; cursor: crosshair; }
   .placement-surface:hover:not(:disabled) { filter: none; }
   .placement-surface:disabled { opacity: 1; }
+  .mode-horizontal .placement-surface:not(:disabled),
+  .mode-vertical .placement-surface:not(:disabled) { touch-action: none; }
+  .empty-line-preview { position: absolute; z-index: 2; pointer-events: none; border-radius: 2px; background: var(--accent); }
   .score-step { position: absolute; z-index: 1; padding: 0; }
   .settings-card { width: 158px; min-height: 102px; display: grid; place-content: center; gap: .25rem; text-align: center; background: #edf4ef; }
   .settings-card strong { font-size: .82rem; }
@@ -1067,8 +1070,8 @@ const modes = {
   link: '始点、終点の順に押すと矢印でつながります。矢印を押すと外せます。',
   note: 'A〜Fを選び、置きたい位置を楽譜の中で押します。',
   settings: '楽譜を押して楽器・BPMブロックを置きます。矢印で後ろの音符につなげます。',
-  horizontal: '音符を押すか、複数の音符をなぞって横線を変えます。',
-  vertical: '音符を押すか、複数の音符をなぞって縦線を変えます。',
+  horizontal: '空いている場所で横に線を引くと音符を追加。既存の音符は押すか、なぞると横線が変わります。',
+  vertical: '空いている場所で縦に線を引くと音符を追加。既存の音符は押すか、なぞると縦線が変わります。',
   erase: '消したい線をタップするか、音符を選んで「−横線」「−縦線」を押します。',
   rest: '楽譜の置きたい位置を押して休符を置きます。',
   chord: 'A〜Fを選び、楽譜に音符を置くか、音符を押して構成音を足します。'
@@ -1098,6 +1101,7 @@ function snapshot() {
 
 function changeScore(change, message, keepDemo = false) {
   cancelCardDrag();
+  finishStroke();
   stop();
   linkStart = undefined;
   undoStack.push(snapshot());
@@ -1247,8 +1251,7 @@ function newCard() {
   return { ns: tool === 'rest' ? [] : [note(pitch)], d: 1, chord: false };
 }
 
-function insert(x, y, layout) {
-  const newEvent = newCard();
+function insert(x, y, layout, newEvent = newCard()) {
   const { ns } = newEvent;
   const width = eventWidth(newEvent);
   // Keep notes readable by moving a new note past any card it would cover.
@@ -1261,7 +1264,7 @@ function insert(x, y, layout) {
   changeScore(() => {
     scoreParts.push([{ ...newEvent, x, y }]);
     selection = { part, index: 0, tone: ns.length ? 0 : -1 };
-  }, newEvent.settings ? '楽器・BPMブロックを追加' : ns.length ? pitch + ' を追加' : '休符を追加');
+  }, newEvent.settings ? '楽器・BPMブロックを追加' : ns.length ? ns[0].s + ' を追加' : '休符を追加');
   focusCard();
 }
 
@@ -1345,16 +1348,20 @@ function drawConnection(from, to) {
   return arrow;
 }
 
-$('placement-surface').onclick = click => {
+function placeCardAt(clientX, clientY, card = newCard()) {
   const score = $('score');
-  const layout = scoreLayout(timedParts());
   const bounds = score.getBoundingClientRect();
-  const width = eventWidth(newCard());
-  const x = click.detail === 0 ? 12 : Math.max(8, Math.round(click.clientX - bounds.left - width / 2));
-  const y = click.detail === 0 ? 12 :
-    Math.max(8, Math.min(score.clientHeight - cardHeight, Math.round(click.clientY - bounds.top - 53)));
-  insert(x, y, layout);
+  const x = Math.max(8, Math.round(clientX - bounds.left - eventWidth(card) / 2));
+  const y = Math.max(8, Math.min(score.clientHeight - cardHeight, Math.round(clientY - bounds.top - 53)));
+  insert(x, y, scoreLayout(timedParts()), card);
+}
+
+$('placement-surface').onclick = click => {
+  if (!placementModes.includes(tool)) return;
+  if (click.detail === 0) insert(12, 12, scoreLayout(timedParts()));
+  else placeCardAt(click.clientX, click.clientY);
 };
+$('placement-surface').addEventListener('pointerdown', startStroke);
 
 function toneButton(event, tone) {
   const n = event.ns[tone];
@@ -1442,7 +1449,9 @@ function render() {
   const allCards = layout.flat();
   score.style.minWidth = allCards.reduce((width, card) => Math.max(width, card.left + card.width + 96), 0) + 'px';
   score.style.minHeight = allCards.reduce((height, card) => Math.max(height, card.top + cardHeight + 8), 450) + 'px';
-  $('placement-surface').disabled = !placementModes.includes(tool);
+  const drawing = lineTools.includes(tool);
+  $('placement-surface').disabled = !placementModes.includes(tool) && !(drawing && lineDirection > 0);
+  $('placement-surface').tabIndex = drawing ? -1 : 0;
   $('placement-surface').setAttribute('aria-label', tool === 'settings' ? '楽器・BPMブロックを置く' : tool === 'rest' ? '休符を置く' : '音符を置く');
   $('score-chains').replaceChildren(...layout.map((cards, part) => {
     const chain = document.createElement('div');
@@ -1458,7 +1467,7 @@ function render() {
     button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
   });
   $('tool-help').textContent = linkStart ? '次に鳴らしたい音を押します。Esc で取り消せます。' : modes[tool];
-  $('pitch-palette').hidden = !['note', 'chord'].includes(tool);
+  $('pitch-palette').hidden = !drawing && !['note', 'chord'].includes(tool);
   $('line-options').hidden = !lineTools.includes(tool);
   $('undo').disabled = !undoStack.length;
   $('redo').disabled = !redoStack.length;
@@ -1531,15 +1540,27 @@ for (const type of ['pointercancel', 'lostpointercapture']) {
 function startStroke(event) {
   if (!lineTools.includes(tool) || !event.isPrimary || event.button !== 0 || stroke) return;
   const button = event.currentTarget;
-  const { part, index, tone } = button.dataset;
-  choose({ part: Number(part), index: Number(index), tone: Number(tone) });
-  button.focus({ preventScroll: true });
+  const empty = button === $('placement-surface');
+  if (empty && lineDirection < 0) return;
+  const origin = { x: event.clientX, y: event.clientY };
   stroke = {
     button, pointer: event.pointerId, field: tool === 'horizontal' ? 'o' : 'h',
-    delta: lineCount * lineDirection, targets: new Set(),
-    x: event.clientX, y: event.clientY
+    delta: lineCount * lineDirection, targets: new Set(), ...origin
   };
-  markTone(button);
+  if (empty) {
+    const preview = document.createElement('span');
+    preview.className = 'empty-line-preview';
+    preview.hidden = true;
+    $('score').append(preview);
+    stroke.origin = origin;
+    stroke.preview = preview;
+    stroke.pitch = pitch;
+  } else {
+    const { part, index, tone } = button.dataset;
+    choose({ part: Number(part), index: Number(index), tone: Number(tone) });
+    button.focus({ preventScroll: true });
+    markTone(button);
+  }
   button.setPointerCapture(event.pointerId);
 }
 
@@ -1551,8 +1572,9 @@ function markTone(button) {
 
 function finishStroke() {
   if (!stroke) return;
-  const { button, pointer, targets } = stroke;
+  const { button, pointer, targets, preview } = stroke;
   stroke = undefined;
+  preview?.remove();
   for (const target of targets) target.classList.remove('line-preview');
   if (button.hasPointerCapture(pointer)) button.releasePointerCapture(pointer);
 }
@@ -1564,18 +1586,51 @@ function updateStroke(event) {
   const samples = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 8));
   for (let i = 1; i <= samples; i++) {
     const hit = document.elementFromPoint(stroke.x + dx * i / samples, stroke.y + dy * i / samples);
-    markTone(hit?.closest('#score .note-cell'));
+    if (stroke.origin) {
+      if (hit !== stroke.button) stroke.blocked = true;
+    } else {
+      markTone(hit?.closest('#score .note-cell'));
+    }
   }
   stroke.x = event.clientX;
   stroke.y = event.clientY;
+  if (stroke.origin) previewEmptyStroke(stroke);
+}
+
+function previewEmptyStroke(gesture) {
+  const { origin, preview, field, x, y, blocked } = gesture;
+  const horizontal = field === 'o';
+  const main = horizontal ? x - origin.x : y - origin.y;
+  const cross = horizontal ? y - origin.y : x - origin.x;
+  const length = Math.abs(main);
+  gesture.drawable = !blocked && length >= 8 && length >= Math.abs(cross) * .85;
+  preview.hidden = !gesture.drawable;
+  if (!gesture.drawable) return;
+  const { left, top } = $('score').getBoundingClientRect();
+  Object.assign(preview.style, {
+    left: (horizontal ? Math.min(x, origin.x) : origin.x) - left + 'px',
+    top: (horizontal ? origin.y : Math.min(y, origin.y)) - top + 'px',
+    width: (horizontal ? length : 2) + 'px',
+    height: (horizontal ? 2 : length) + 'px'
+  });
 }
 
 $('score').addEventListener('pointermove', updateStroke);
 $('score').addEventListener('pointerup', event => {
   if (event.pointerId !== stroke?.pointer) return;
   updateStroke(event);
-  const { targets, field, delta } = stroke;
+  const { targets, field, delta, origin, drawable, pitch: base, x, y } = stroke;
   finishStroke();
+  if (origin) {
+    if (!drawable) return;
+    const value = 1 + delta;
+    const token = field === 'o' ? base + value : value + base;
+    const card = { ns: [note(token)], d: 1, chord: false };
+    const centerX = field === 'o' ? (origin.x + x) / 2 : origin.x;
+    const centerY = field === 'h' ? (origin.y + y) / 2 : origin.y;
+    placeCardAt(centerX, centerY, card);
+    return;
+  }
   const changes = Array.from(targets, target => {
     const { part, index, tone } = target.dataset;
     const sounds = scoreParts[part][index].ns;
@@ -1616,6 +1671,7 @@ for (const button of document.querySelectorAll('#line-options button')) {
   button.onclick = () => {
     if (button.dataset.lineCount) lineCount = Number(button.dataset.lineCount);
     else lineDirection = Number(button.dataset.lineDirection);
+    if (lineTools.includes(tool)) $('placement-surface').disabled = lineDirection < 0;
     for (const control of $('line-options').querySelectorAll('button')) {
       const selected = Number(control.dataset.lineCount) === lineCount ||
         Number(control.dataset.lineDirection) === lineDirection;
