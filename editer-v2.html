@@ -141,6 +141,7 @@
     <div class="edit-menu">
       <div class="tool-row" aria-label="編集モード">
         <button type="button" data-tool="select" aria-pressed="false" aria-keyshortcuts="V">選択 <kbd>V</kbd></button>
+        <button type="button" data-tool="step" aria-pressed="false" aria-keyshortcuts="S">連続入力 <kbd>S</kbd></button>
         <button type="button" data-tool="note" aria-pressed="false" aria-keyshortcuts="N">音符 <kbd>N</kbd></button>
         <button type="button" data-tool="settings" aria-pressed="false" aria-keyshortcuts="T">楽器・BPM <kbd>T</kbd></button>
         <button type="button" data-tool="link" aria-pressed="false" aria-keyshortcuts="L">矢印 <kbd>L</kbd></button>
@@ -163,8 +164,15 @@
         <button type="button" data-line-direction="-1" aria-label="線を減らす" aria-pressed="false">−</button>
       </div>
       <p id="tool-help"></p>
-      <p class="shortcut-hint"><kbd>A</kbd>〜<kbd>F</kbd> を押しながら空いている場所をクリックすると、その音を置けます。</p>
+      <p class="shortcut-hint" id="held-note-hint"><kbd>A</kbd>〜<kbd>F</kbd> を押しながら空いている場所をクリックすると、その音を置けます。</p>
       <div class="pitch-palette tool-row" id="pitch-palette" aria-label="追加する音名"></div>
+      <div class="tool-row" id="step-controls" hidden>
+        <label>長さ <select id="step-duration"><option value="0.25">¼拍</option><option value="0.5">½拍</option><option value="1" selected>1拍</option><option value="2">2拍</option><option value="3">3拍</option><option value="4">4拍</option></select></label>
+        <label>オクターブ <select id="step-octave"></select></label>
+        <label>ハフターブ <select id="step-haftave"></select></label>
+        <button type="button" id="step-rest" aria-keyshortcuts="R">休符 <kbd>R</kbd></button>
+        <button type="button" id="step-new">新しい旋律</button>
+      </div>
     </div>
     <div class="score-heading">
       <h2>楽譜</h2>
@@ -1075,6 +1083,7 @@ const redoStack = [];
 const modes = {
   select: '音符・和音・休符をドラッグして移動。クリックすると設定が表示されます。',
   link: '始点、終点の順に押すと矢印でつながります。矢印を押すと外せます。',
+  step: 'A〜Fで旋律の末尾に音符を追加。Rは休符、数字1〜4は拍数、0は半拍。別の音符を選ぶと、その旋律に入力できます。',
   note: 'A〜Fを選び、置きたい位置を楽譜の中で押します。',
   settings: '楽譜を押して楽器・BPMブロックを置きます。矢印で後ろの音符につなげます。',
   horizontal: '空いている場所で横に線を引くと音符を追加。既存の音符は押すか、なぞると横線が変わります。',
@@ -1083,7 +1092,7 @@ const modes = {
   rest: '楽譜の置きたい位置を押して休符を置きます。',
   chord: 'A〜Fを選び、楽譜に音符を置くか、音符を押して構成音を足します。'
 };
-const modeKeys = { v: 'select', t: 'settings', l: 'link', n: 'note', h: 'horizontal', j: 'vertical', x: 'erase', r: 'rest', k: 'chord' };
+const modeKeys = { s: 'step', v: 'select', t: 'settings', l: 'link', n: 'note', h: 'horizontal', j: 'vertical', x: 'erase', r: 'rest', k: 'chord' };
 const heldPitchKeys = new Map();
 const placementModes = ['note', 'rest', 'chord', 'settings'];
 const trackColors = ['#176354', '#255a9b', '#8c4a76'];
@@ -1261,15 +1270,19 @@ function newCard() {
   return { ns: tool === 'rest' ? [] : [note(pitch)], d: 1, chord: false };
 }
 
-function insert(x, y, layout, newEvent = newCard()) {
-  const { ns } = newEvent;
-  const width = eventWidth(newEvent);
+function freeCardX(x, y, width, layout) {
   // Keep notes readable by moving a new note past any card it would cover.
   for (const card of layout.flat().sort((a, b) => a.left - b.left)) {
     const overlaps = y < card.top + cardHeight && y + cardHeight > card.top &&
       x < card.left + card.width + 8 && x + width + 8 > card.left;
     if (overlaps) x = card.left + card.width + 8;
   }
+  return x;
+}
+
+function insert(x, y, layout, newEvent = newCard()) {
+  const { ns } = newEvent;
+  x = freeCardX(x, y, eventWidth(newEvent), layout);
   const part = scoreParts.length;
   changeScore(() => {
     scoreParts.push([{ ...newEvent, x, y }]);
@@ -1278,9 +1291,36 @@ function insert(x, y, layout, newEvent = newCard()) {
   focusCard();
 }
 
-function focusCard() {
+function focusCard(reveal = false) {
   $('score').querySelector('[data-part="' + selection.part + '"][data-index="' + selection.index +
-    '"][data-tone="' + selection.tone + '"]')?.focus({ preventScroll: true });
+    '"][data-tone="' + selection.tone + '"]')?.focus({ preventScroll: !reveal });
+}
+
+function appendStep(name) {
+  const duration = Number($('step-duration').value);
+  const octave = $('step-octave').value;
+  const haftave = $('step-haftave').value;
+  const token = (haftave === '1' ? '' : haftave) + name + (octave === '1' ? '' : octave);
+  const ns = name ? [note(token)] : [];
+  const card = { ns, d: duration, chord: false };
+  const part = selection?.part ?? scoreParts.length;
+  const events = scoreParts[part] ?? [];
+  const layout = scoreLayout(timedParts());
+  const last = layout[part]?.at(-1);
+  const width = eventWidth(card);
+  const rowWidth = Math.max(300, $('score-scroll').clientWidth || 800);
+  let y = last?.top ?? 12;
+  let x = freeCardX(last ? last.left + last.width + 35 : 12, y, width, layout);
+  while (x + width + 12 > rowWidth) {
+    y += cardHeight + 20;
+    x = freeCardX(12, y, width, layout);
+  }
+  changeScore(() => {
+    if (!scoreParts[part]) scoreParts.push(events);
+    selection = { part, index: events.length, tone: ns.length ? 0 : -1 };
+    events.push({ ...card, x, y });
+  }, name ? token + ' を追加' : '休符を追加');
+  focusCard(true);
 }
 
 function connectCard(at) {
@@ -1488,7 +1528,9 @@ function render() {
     button.setAttribute('aria-pressed', String(button.dataset.tool === tool));
   });
   $('tool-help').textContent = linkStart ? '次に鳴らしたい音を押します。Esc で取り消せます。' : modes[tool];
-  $('pitch-palette').hidden = !drawing && !['note', 'chord'].includes(tool);
+  $('pitch-palette').hidden = !drawing && !['note', 'chord', 'step'].includes(tool);
+  $('step-controls').hidden = tool !== 'step';
+  $('held-note-hint').hidden = tool === 'step';
   $('line-options').hidden = !lineTools.includes(tool);
   $('undo').disabled = !undoStack.length;
   $('redo').disabled = !redoStack.length;
@@ -1707,6 +1749,7 @@ for (const n of Object.keys(bases)) {
   button.textContent = n;
   button.setAttribute('aria-pressed', String(n === pitch));
   button.onclick = () => {
+    if (tool === 'step') return appendStep(n);
     pitch = n;
     for (const other of $('pitch-palette').children) other.setAttribute('aria-pressed', String(other === button));
   };
@@ -1729,6 +1772,17 @@ function updateBlock() {
 }
 $('block-wave').onchange = updateBlock;
 $('block-bpm').onchange = updateBlock;
+for (let value = 1; value <= 12; value++) {
+  $('step-octave').add(new Option(value, value));
+  $('step-haftave').add(new Option(value, value));
+}
+$('step-octave').value = '1';
+$('step-haftave').value = '1';
+$('step-rest').onclick = () => appendStep('');
+$('step-new').onclick = () => {
+  choose(undefined);
+  status('新しい旋律を入力できます');
+};
 const durations = [...new Set([.25, .5, .75, 1.25, 1.5, 1.75, 2.5, ...Array.from({ length: 64 }, (_, i) => i + 1)])].sort((a, b) => a - b);
 for (const duration of durations) $('duration').add(new Option(String(duration), duration));
 
@@ -1955,11 +2009,18 @@ document.addEventListener('keydown', event => {
   const noteName = key.toUpperCase();
   if (Object.hasOwn(bases, noteName)) {
     event.preventDefault();
+    if (tool === 'step') return appendStep(noteName);
     heldPitchKeys.set(event.code || key, noteName);
     syncPlacementSurface();
     return;
   }
-  if (Object.hasOwn(modeKeys, key)) {
+  if (tool === 'step' && key === 'r') {
+    event.preventDefault();
+    appendStep('');
+  } else if (tool === 'step' && /^[0-4]$/.test(key)) {
+    event.preventDefault();
+    $('step-duration').value = key === '0' ? '0.5' : key;
+  } else if (Object.hasOwn(modeKeys, key)) {
     event.preventDefault();
     setTool(modeKeys[key]);
   } else if (key === 'escape') {
