@@ -515,14 +515,13 @@ async function loadSounds(context, notes, wave) {
   return sounds;
 }
 
-async function prepareAudio(pianoNotes, id) {
-  const wave = $('wave').value;
+async function prepareAudio(pianoNotes, id, wave = $('wave').value, showProgress = true) {
   const volume = Number($('vol').value);
   const voicing = $('voicing').value;
   audioContext ??= new (window.AudioContext || window.webkitAudioContext)();
   await audioContext.resume();
   if (playbackId !== id) return null;
-  if (pianoNotes.length) status('ピアノ音源を準備中');
+  if (pianoNotes.length && showProgress) status('ピアノ音源を準備中');
   const sounds = await loadSounds(audioContext, pianoNotes, 'piano');
   return { context: audioContext, wave, sounds, volume, voicing, skipped: 0, fallback: 0 };
 }
@@ -1321,6 +1320,22 @@ function appendStep(name) {
     events.push({ ...card, x, y });
   }, name ? token + ' を追加' : '休符を追加');
   focusCard(true);
+  if (ns.length) {
+    const wave = events.findLast(event => event.settings)?.settings.wave ?? $('wave').value;
+    void previewStepNote(ns[0], wave);
+  }
+}
+
+async function previewStepNote(pitch, wave) {
+  const id = playbackId;
+  try {
+    const sound = await prepareAudio(wave === 'piano' ? [pitch] : [], id, wave, false);
+    if (id === playbackId && sound) {
+      scheduleTone(sound, pitch, sound.context.currentTime + .012, .22);
+    }
+  } catch {
+    if (id === playbackId) status(pitch.s + ' を追加（試聴できませんでした）', true);
+  }
 }
 
 function connectCard(at) {
