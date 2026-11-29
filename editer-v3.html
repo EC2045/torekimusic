@@ -9,7 +9,7 @@
 const names=['F','E','D','C','B','A'],base={A:30,B:32,C:34,D:36,E:38,F:40},storage='torekimusic-grid-v3';
 const instruments={triangle:'やわらかい音',sine:'正弦波',square:'矩形波',sawtooth:'のこぎり波'};
 const $=id=>document.getElementById(id);
-const blank=()=>({notes:{},accompaniment:{},beats:1});
+const blank=()=>({notes:{},accompaniment:{},beats:1,instruments:{}});
 let units=[blank()],context=null,timers=[],playing=false,held=new Set();
 function normalize(u){return {notes:u.notes||{},accompaniment:u.accompaniment||{},beats:Number(u.beats)||1,breakAfter:!!u.breakAfter,instruments:u.instruments||{}}}
 function validNote(key,n){return n&&key===n.name+n.h&&names.includes(n.name)&&Number.isInteger(n.h)&&n.h>=1&&n.h<=5&&Number.isInteger(n.octave)&&n.octave>=1&&n.octave<=10&&['','#','♭'].includes(n.sharp)&&['','g','p'].includes(n.soft)}
