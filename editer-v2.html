@@ -1279,6 +1279,11 @@ function freeCardX(x, y, width, layout) {
   return x;
 }
 
+function noteWave(part, index) {
+  const settings = scoreParts[part].slice(0, index).findLast(event => event.settings)?.settings;
+  return settings?.wave ?? $('wave').value;
+}
+
 function insert(x, y, layout, newEvent = newCard()) {
   const { ns } = newEvent;
   x = freeCardX(x, y, eventWidth(newEvent), layout);
@@ -1288,6 +1293,7 @@ function insert(x, y, layout, newEvent = newCard()) {
     selection = { part, index: 0, tone: ns.length ? 0 : -1 };
   }, newEvent.settings ? '楽器・BPMブロックを追加' : ns.length ? ns[0].s + ' を追加' : '休符を追加');
   focusCard();
+  if (ns.length) void previewNote(ns[0]);
 }
 
 function focusCard(reveal = false) {
@@ -1321,12 +1327,11 @@ function appendStep(name) {
   }, name ? token + ' を追加' : '休符を追加');
   focusCard(true);
   if (ns.length) {
-    const wave = events.findLast(event => event.settings)?.settings.wave ?? $('wave').value;
-    void previewStepNote(ns[0], wave);
+    void previewNote(ns[0], noteWave(part, selection.index));
   }
 }
 
-async function previewStepNote(pitch, wave) {
+async function previewNote(pitch, wave = $('wave').value) {
   const id = playbackId;
   try {
     const sound = await prepareAudio(wave === 'piano' ? [pitch] : [], id, wave, false);
@@ -1334,7 +1339,7 @@ async function previewStepNote(pitch, wave) {
       scheduleTone(sound, pitch, sound.context.currentTime + .012, .22);
     }
   } catch {
-    if (id === playbackId) status(pitch.s + ' を追加（試聴できませんでした）', true);
+    if (id === playbackId) status(pitch.s + ' を試聴できませんでした', true);
   }
 }
 
@@ -1478,13 +1483,17 @@ function toneButton(event, tone) {
     if (tool === 'erase' && click.target.dataset.line) adjustLine(click.target.dataset.line, -1);
     if (tool === 'chord' && !event.settings) {
       if (event.ns.length >= 8) return status('和音は8音までです');
+      const added = note(pitch);
       changeScore(() => {
         const original = currentEvent();
         selection = { ...at, tone: original.ns.length };
-        original.ns.push(note(pitch));
+        original.ns.push(added);
         original.chord = original.ns.length > 1;
       }, pitch + ' を追加');
-      $('score').querySelector('[data-part="' + event.part + '"][data-index="' + event.index + '"][data-tone="' + selection.tone + '"]')?.focus();
+      focusCard(true);
+      void previewNote(added, noteWave(at.part, at.index));
+    } else if (n && ['select', 'note', 'step'].includes(tool)) {
+      void previewNote(n, noteWave(at.part, at.index));
     }
   };
   return button;
@@ -1767,6 +1776,7 @@ for (const n of Object.keys(bases)) {
     if (tool === 'step') return appendStep(n);
     pitch = n;
     for (const other of $('pitch-palette').children) other.setAttribute('aria-pressed', String(other === button));
+    void previewNote(note(n));
   };
   $('pitch-palette').append(button);
 }
