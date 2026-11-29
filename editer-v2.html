@@ -236,6 +236,7 @@
       <button id="open-score-text">テキストから読み込む</button>
     </div>
     <div id="status" role="status"></div>
+    <small id="autosave-status"></small>
   </section>
   <section>
     <details>
@@ -1117,6 +1118,7 @@ function changeScore(change, message, keepDemo = false) {
   if (!keepDemo) demoLoaded = false;
   change();
   render();
+  saveDraft();
   if (message) status(message);
 }
 
@@ -1133,6 +1135,7 @@ function restore(from, to, message) {
   demoLoaded = saved.demoLoaded;
   $('bpm').value = saved.bpm;
   render();
+  saveDraft();
   status(message);
 }
 
@@ -1782,15 +1785,21 @@ $('load-preset').onclick = () => {
   replaceScore(preset.parts.map(parseChain), preset.bpm, key, preset.label + 'を読み込みました');
 };
 
-function encodeScoreText() {
-  const score = captureScore();
-  const chains = scoreLayout(score.parts).map(cards => cards.map(({ event, left, top }) => ({
+function scoreTextData() {
+  const chains = scoreLayout(timedParts()).map(cards => cards.map(({ event, left, top }) => ({
     notes: event.ns.map(n => n.s), beats: event.d, x: left, y: top, ...(event.settings ? { settings: event.settings } : {}), ...(event.chord ? { chord: true } : {})
   })));
-  const bpm = Number.isFinite(score.bpm) && score.bpm >= 20 && score.bpm <= 300 ? score.bpm : 110;
-  return JSON.stringify({
-    format: 'toreki-score-v2', bpm, ...(demoLoaded ? { preset: demoLoaded } : {}), chains
-  }, null, 2);
+  const bpm = $('bpm').valueAsNumber;
+  return {
+    format: 'toreki-score-v2', bpm: validBpm(bpm) ? bpm : 110,
+    ...(demoLoaded ? { preset: demoLoaded } : {}), chains
+  };
+}
+
+function encodeScoreText() {
+  const data = scoreTextData();
+  if (!data.chains.length) throw Error('楽譜に音符を置いてください');
+  return JSON.stringify(data, null, 2);
 }
 
 function decodeScoreText(input) {
@@ -1809,8 +1818,12 @@ function decodeScoreText(input) {
   } catch {
     throw Error('テキストの形式を確認してください');
   }
-  if (data.format !== 'toreki-score-v2' || typeof data.bpm !== 'number' ||
-      data.bpm < 20 || data.bpm > 300 || !Array.isArray(data.chains) || !data.chains.length) {
+  return decodeScoreData(data);
+}
+
+function decodeScoreData(data, allowEmpty = false) {
+  if (data?.format !== 'toreki-score-v2' || !validBpm(data.bpm) ||
+      !Array.isArray(data.chains) || (!allowEmpty && !data.chains.length)) {
     throw Error('楽譜の形式または BPM が正しくありません');
   }
   const parts = data.chains.map(chain => {
@@ -1824,7 +1837,7 @@ function decodeScoreText(input) {
       if (event.settings !== undefined) {
         const { wave, bpm } = event.settings ?? {};
         if (event.notes.length || event.beats !== 0 || !validBpm(bpm) ||
-            !Array.from($('wave').options).some(option => option.value === wave)) {
+            !hasOption('wave', wave)) {
           throw Error('楽器・BPMブロックを確認してください');
         }
         return { ns: [], d: 0, chord: false, x: event.x, y: event.y, settings: { wave, bpm } };
@@ -1834,6 +1847,49 @@ function decodeScoreText(input) {
     });
   });
   return { parts, bpm: data.bpm, preset: Object.hasOwn(presets, data.preset) ? data.preset : false };
+}
+
+const draftKey = 'toreki-music-editor-v2-draft';
+
+function hasOption(id, value) {
+  return Array.from($(id).options).some(option => option.value === value);
+}
+
+function saveDraft() {
+  try {
+    const draft = {
+      score: scoreTextData(),
+      wave: $('wave').value,
+      voicing: $('voicing').value,
+      volume: Number($('vol').value),
+      details: $('score-details').checked
+    };
+    window.localStorage.setItem(draftKey, JSON.stringify(draft));
+    $('autosave-status').textContent = 'このブラウザーに自動保存済み';
+  } catch {
+    $('autosave-status').textContent = '自動保存できませんでした。楽譜をテキストとしてコピーできます。';
+  }
+}
+
+function loadDraft() {
+  try {
+    const saved = window.localStorage.getItem(draftKey);
+    if (!saved) return;
+    const draft = JSON.parse(saved);
+    const { parts, bpm, preset } = decodeScoreData(draft.score, true);
+    if (hasOption('wave', draft.wave)) $('wave').value = draft.wave;
+    if (hasOption('voicing', draft.voicing)) $('voicing').value = draft.voicing;
+    if (Number.isFinite(draft.volume) && draft.volume >= 0 && draft.volume <= .3) {
+      $('vol').value = draft.volume;
+    }
+    $('score-details').checked = draft.details === true;
+    $('bpm').value = bpm;
+    scoreParts.splice(0, scoreParts.length, ...parts);
+    demoLoaded = preset;
+    $('autosave-status').textContent = '自動保存した楽譜を復元しました';
+  } catch {
+    $('autosave-status').textContent = '自動保存した楽譜を読み込めませんでした。';
+  }
 }
 
 function openScoreText(text, readonly) {
@@ -1935,6 +1991,10 @@ window.addEventListener('blur', () => {
   syncPlacementSurface();
 });
 
+for (const id of ['bpm', 'wave', 'voicing', 'vol', 'score-details']) {
+  $(id).addEventListener('input', saveDraft);
+}
+loadDraft();
 render();
 </script>
 </body>
