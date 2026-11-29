@@ -75,6 +75,7 @@
   kbd { font: .74em ui-monospace, monospace; opacity: .8; margin-inline-start: .15em; }
   #tool-help, #selection-info { margin: 0; color: #435a54; font-size: .88rem; }
   .pitch-palette { min-width: 0; }
+  .shortcut-hint { margin: 0; font-size: .83rem; }
   .pitch-palette button { min-width: 39px; }
   .score-heading { margin-top: .85rem; }
   .score-heading h2 { margin-bottom: .25rem; }
@@ -141,13 +142,13 @@
       <div class="tool-row" aria-label="編集モード">
         <button type="button" data-tool="select" aria-pressed="false" aria-keyshortcuts="V">選択 <kbd>V</kbd></button>
         <button type="button" data-tool="note" aria-pressed="false" aria-keyshortcuts="N">音符 <kbd>N</kbd></button>
-        <button type="button" data-tool="settings" aria-pressed="false" aria-keyshortcuts="B">楽器・BPM <kbd>B</kbd></button>
+        <button type="button" data-tool="settings" aria-pressed="false" aria-keyshortcuts="T">楽器・BPM <kbd>T</kbd></button>
         <button type="button" data-tool="link" aria-pressed="false" aria-keyshortcuts="L">矢印 <kbd>L</kbd></button>
         <button type="button" data-tool="horizontal" aria-pressed="false" aria-keyshortcuts="H">横線 <kbd>H</kbd></button>
         <button type="button" data-tool="vertical" aria-pressed="false" aria-keyshortcuts="J">縦線 <kbd>J</kbd></button>
-        <button type="button" data-tool="erase" aria-pressed="false" aria-keyshortcuts="E">消しゴム <kbd>E</kbd></button>
+        <button type="button" data-tool="erase" aria-pressed="false" aria-keyshortcuts="X">消しゴム <kbd>X</kbd></button>
         <button type="button" data-tool="rest" aria-pressed="false" aria-keyshortcuts="R">休符 <kbd>R</kbd></button>
-        <button type="button" data-tool="chord" aria-pressed="false" aria-keyshortcuts="C">和音 <kbd>C</kbd></button>
+        <button type="button" data-tool="chord" aria-pressed="false" aria-keyshortcuts="K">和音 <kbd>K</kbd></button>
       </div>
       <div class="tool-row history-row">
         <button type="button" id="undo">元に戻す</button>
@@ -162,6 +163,7 @@
         <button type="button" data-line-direction="-1" aria-label="線を減らす" aria-pressed="false">−</button>
       </div>
       <p id="tool-help"></p>
+      <p class="shortcut-hint"><kbd>A</kbd>〜<kbd>F</kbd> を押しながら空いている場所をクリックすると、その音を置けます。</p>
       <div class="pitch-palette tool-row" id="pitch-palette" aria-label="追加する音名"></div>
     </div>
     <div class="score-heading">
@@ -241,7 +243,7 @@
       <p>f = (基本音 + 通常変化) × π^(h−1) × 2^(o−1) + ソフト変化<br>
       A=30, B=32, C=34, D=36, E=38, F=40 Hz<br>
       π = 3.141592653589793238462653（BigIntで計算）</p>
-      <p>横線はオクターブ、縦線はハフターブ。ギザギザ線1本は 2、点線1本は 3。線の値を向きごとに足します。番号が 1 のときは線を省きます。弧は通常変化、∧と∨はソフト変化です。</p>
+      <p>横線はオクターブ、縦線はハフターブ。直線は 1、波線は 2、点線は 3。横と縦それぞれで、基本の 1 に線の値を足します。弧は通常変化、∧と∨はソフト変化です。</p>
       <p>ピアノ録音を内蔵。録音の音域から大きく外れる音は正弦波で再生する。
          音源は <a href="https://sfzinstruments.github.io/pianos/salamander/">Salamander Grand Piano V3</a>（Alexander Holm、Yamaha C5）。
          <a href="https://github.com/Tonejs/audio/tree/master/salamander">Tone.js 配布の MP3</a>を使用し、再生時に音高と音量を調整。
@@ -366,24 +368,28 @@ function glyphWidth(n) {
 }
 
 function registerPaths(value, axis, start, end, fixed) {
-  if (value === 1) return [];
-  // Use as many threes as possible while leaving an even remainder.
-  const dots = Math.floor(value / 3) - (value % 3 === 1 ? 1 : 0);
-  const zigzags = (value - dots * 3) / 2;
-  const count = dots + zigzags;
-  const point = (along, across) => axis === 'horizontal' ? [along, across] : [across, along];
+  const extra = value - 1;
+  const dots = Math.floor(extra / 3) - (extra > 1 && extra % 3 === 1 ? 1 : 0);
+  const waves = Math.floor((extra - dots * 3) / 2);
+  const count = dots + waves + (extra === 1 ? 1 : 0);
+  const point = (along, across) => axis === 'horizontal' ? along + ' ' + across : across + ' ' + along;
   const segments = Math.max(2, Math.round((end - start) / 5));
   return Array.from({ length: count }, (_, index) => {
     const across = fixed + (axis === 'vertical' ? index - (count - 1) / 2 : index) * 7;
     const dotted = index < dots;
-    const points = [point(start, across)];
-    if (!dotted) {
-      for (let bend = 1; bend < segments; bend++) {
-        points.push(point(start + (end - start) * bend / segments, across + (bend % 2 ? -2 : 2)));
+    const wavy = !dotted && extra > 1;
+    let d = 'M ' + point(start, across);
+    if (wavy) {
+      const span = (end - start) / segments;
+      for (let segment = 0; segment < segments; segment++) {
+        const control = across + (segment % 2 ? 4 : -4);
+        d += ' Q ' + point(start + span * (segment + .5), control) +
+          ' ' + point(start + span * (segment + 1), across);
       }
+    } else {
+      d += ' L ' + point(end, across);
     }
-    points.push(point(end, across));
-    return { d: 'M ' + points.map(p => p.join(' ')).join(' L '), axis, dotted };
+    return { d, axis, dotted };
   });
 }
 
@@ -1076,7 +1082,8 @@ const modes = {
   rest: '楽譜の置きたい位置を押して休符を置きます。',
   chord: 'A〜Fを選び、楽譜に音符を置くか、音符を押して構成音を足します。'
 };
-const modeKeys = { v: 'select', b: 'settings', l: 'link', n: 'note', h: 'horizontal', j: 'vertical', e: 'erase', r: 'rest', c: 'chord' };
+const modeKeys = { v: 'select', t: 'settings', l: 'link', n: 'note', h: 'horizontal', j: 'vertical', x: 'erase', r: 'rest', k: 'chord' };
+const heldPitchKeys = new Map();
 const placementModes = ['note', 'rest', 'chord', 'settings'];
 const trackColors = ['#176354', '#255a9b', '#8c4a76'];
 const chainColor = (part, length) => length > 1 ? trackColors[part % trackColors.length] : '#627d73';
@@ -1356,7 +1363,19 @@ function placeCardAt(clientX, clientY, card = newCard()) {
   insert(x, y, scoreLayout(timedParts()), card);
 }
 
+function syncPlacementSurface() {
+  const surface = $('placement-surface');
+  const drawing = lineTools.includes(tool);
+  surface.disabled = !heldPitchKeys.size && !placementModes.includes(tool) && !(drawing && lineDirection > 0);
+  surface.tabIndex = drawing ? -1 : 0;
+}
+
 $('placement-surface').onclick = click => {
+  const heldPitch = Array.from(heldPitchKeys.values()).at(-1);
+  if (heldPitch && click.detail > 0 && !click.metaKey && !click.ctrlKey && !click.altKey) {
+    placeCardAt(click.clientX, click.clientY, { ns: [note(heldPitch)], d: 1, chord: false });
+    return;
+  }
   if (!placementModes.includes(tool)) return;
   if (click.detail === 0) insert(12, 12, scoreLayout(timedParts()));
   else placeCardAt(click.clientX, click.clientY);
@@ -1450,8 +1469,7 @@ function render() {
   score.style.minWidth = allCards.reduce((width, card) => Math.max(width, card.left + card.width + 96), 0) + 'px';
   score.style.minHeight = allCards.reduce((height, card) => Math.max(height, card.top + cardHeight + 8), 450) + 'px';
   const drawing = lineTools.includes(tool);
-  $('placement-surface').disabled = !placementModes.includes(tool) && !(drawing && lineDirection > 0);
-  $('placement-surface').tabIndex = drawing ? -1 : 0;
+  syncPlacementSurface();
   $('placement-surface').setAttribute('aria-label', tool === 'settings' ? '楽器・BPMブロックを置く' : tool === 'rest' ? '休符を置く' : '音符を置く');
   $('score-chains').replaceChildren(...layout.map((cards, part) => {
     const chain = document.createElement('div');
@@ -1541,7 +1559,7 @@ function startStroke(event) {
   if (!lineTools.includes(tool) || !event.isPrimary || event.button !== 0 || stroke) return;
   const button = event.currentTarget;
   const empty = button === $('placement-surface');
-  if (empty && lineDirection < 0) return;
+  if (empty && (lineDirection < 0 || heldPitchKeys.size)) return;
   const origin = { x: event.clientX, y: event.clientY };
   stroke = {
     button, pointer: event.pointerId, field: tool === 'horizontal' ? 'o' : 'h',
@@ -1671,7 +1689,7 @@ for (const button of document.querySelectorAll('#line-options button')) {
   button.onclick = () => {
     if (button.dataset.lineCount) lineCount = Number(button.dataset.lineCount);
     else lineDirection = Number(button.dataset.lineDirection);
-    if (lineTools.includes(tool)) $('placement-surface').disabled = lineDirection < 0;
+    syncPlacementSurface();
     for (const control of $('line-options').querySelectorAll('button')) {
       const selected = Number(control.dataset.lineCount) === lineCount ||
         Number(control.dataset.lineDirection) === lineDirection;
@@ -1878,6 +1896,13 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (modifier || event.altKey || event.repeat) return;
+  const noteName = key.toUpperCase();
+  if (Object.hasOwn(bases, noteName)) {
+    event.preventDefault();
+    heldPitchKeys.set(event.code || key, noteName);
+    syncPlacementSurface();
+    return;
+  }
   if (Object.hasOwn(modeKeys, key)) {
     event.preventDefault();
     setTool(modeKeys[key]);
@@ -1900,6 +1925,14 @@ document.addEventListener('keydown', event => {
     if ($('status').textContent.startsWith('再生中')) $('stop').click();
     else $('play').click();
   }
+});
+
+document.addEventListener('keyup', event => {
+  if (heldPitchKeys.delete(event.code || event.key.toLowerCase())) syncPlacementSurface();
+});
+window.addEventListener('blur', () => {
+  heldPitchKeys.clear();
+  syncPlacementSurface();
 });
 
 render();
