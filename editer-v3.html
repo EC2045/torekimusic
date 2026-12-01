@@ -17,16 +17,16 @@
 </style></head><body><main><a href="index.html">← 東暦音楽</a>　<a href="grid-notation.html">方眼式楽譜の読み方</a>
 <h1>東暦方眼式楽譜エディター v4</h1>
 <p class="hint">旋律と伴奏は同じ時間軸に上下で並び、長い音ほど横に広い場所を使います（五線譜の2分音符と同じ感覚）。音を置いたら、長さボタンか − ＋ で幅を変えます。音のない場所は休みです。</p>
-<div class="toolbar"><label>基準オクターブ <input id="octave" type="number" min="1" max="10" value="4"></label><label>変化記号 <select id="sharp"><option value="">なし</option><option value="#">#</option><option value="♭">♭</option></select></label><label>ソフト <select id="soft"><option value="">なし</option><option value="g">g</option><option value="p">p</option></select></label><label>旋律の音色 <select id="im"></select></label><label>伴奏の音色 <select id="ia"></select></label></div>
+<div class="toolbar"><label>基準オクターブ <input id="octave" type="number" min="1" max="10" value="4"></label><label>変化記号 <select id="sharp"><option value="">なし</option><option value="#">#</option><option value="♭">♭</option></select></label><label>ソフト <select id="soft"><option value="">なし</option><option value="g">g</option><option value="p">p</option></select></label><label>音律 <select id="tun"><option value="5">v5: 30〜55</option><option value="4">v4: 30〜40（旧）</option></select></label><label>旋律の音色 <select id="im"></select></label><label>伴奏の音色 <select id="ia"></select></label></div>
 <div class="toolbar"><span>長さ（拍）</span><span id="lens"></span><label>1小節 <input id="bpb" type="number" min="1" value="4"> 拍</label><label><input id="perline" type="number" min="1" value="1"> 小節/行</label><label>目盛り <select id="res"><option value="1">1拍</option><option value=".5">½拍</option><option value=".25">¼拍</option></select></label><label><input id="hz" type="checkbox"> 周波数を表示</label></div>
 <div class="toolbar"><button id="play">▶ 再生</button><button id="stop">■ 停止</button><label>BPM <input id="bpm" type="number" value="110" min="20" max="400"></label><button id="export">楽譜を保存</button><button id="import">楽譜を読み込む</button><button id="wav">WAVで保存</button><button id="reset">楽譜をリセット</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <p id="status" role="status"></p><div class="score"><div id="grid"></div></div>
-<p class="hint"><b>キー入力</b>　←→ 前後のブロックへ / ↑↓ 旋律と伴奏を切替 / Home 先頭へ / 数字1〜4（ハフターブ）→ A〜F（音名）で音を置く（例: 2 → C で2C）/ 続けて音名だけ押すと和音 / # 変化記号 / g ソフト変化 / [ ] オクターブ / スペース 音の長さぶん進む（音がない所では選んだ長さの休み）/ Delete 消去。音を選んで長さボタンを押すと、その音の長さが変わり、次に置く音にも引き継がれます。マスのクリックでも入力でき、数字キーを押しながらクリックするとそのオクターブで置けます。ハフターブの列に置くと、実際のオクターブは基準オクターブからハフターブぶん下がります（基準4で2列目なら3、3列目なら2）。音にマウスを載せると入力表記と周波数が出ます。v3の楽譜ファイルもそのまま読み込めます。「ピアノ風」は録音ではなく合成した音です。「WAVで保存」は今のBPMと音色で書き出します。</p>
+<p class="hint"><b>キー入力</b>　←→ 前後のブロックへ / ↑↓ 旋律と伴奏を切替 / Home 先頭へ / 数字1〜4（ハフターブ）→ A〜F（音名）で音を置く（例: 2 → C で2C）/ 続けて音名だけ押すと和音 / # 変化記号 / g ソフト変化 / [ ] オクターブ / スペース 音の長さぶん進む（音がない所では選んだ長さの休み）/ Delete 消去。音を選んで長さボタンを押すと、その音の長さが変わり、次に置く音にも引き継がれます。マスのクリックでも入力でき、数字キーを押しながらクリックするとそのオクターブで置けます。ハフターブの列に置くと、実際のオクターブは基準オクターブからハフターブぶん下がります（基準4で2列目なら3、3列目なら2）。音にマウスを載せると入力表記と周波数が出ます。楽譜には版があり、v5はA〜Fが30・35・40・45・50・55、v4以前（v3の楽譜を含む）は30・32・34・36・38・40で鳴ります。読み込んだ楽譜は、その版の音律のままです。「ピアノ風」は録音ではなく合成した音です。「WAVで保存」は今のBPMと音色で書き出します。</p>
 </main><script>
-const names=['F','E','D','C','B','A'],base={A:30,B:32,C:34,D:36,E:38,F:40},TK=['m','a'],TL={m:'旋律',a:'伴奏'},LS='torekimusic-grid-v4b',PREV='torekimusic-grid-v4',OLD='torekimusic-grid-v3',W=140,EPS=1e-6;
+const names=['F','E','D','C','B','A'],BASES={4:{A:30,B:32,C:34,D:36,E:38,F:40},5:{A:30,B:35,C:40,D:45,E:50,F:55}},TK=['m','a'],TL={m:'旋律',a:'伴奏'},LS='torekimusic-grid-v4b',PREV='torekimusic-grid-v4',OLD='torekimusic-grid-v3',W=140,EPS=1e-6;
 const waves={piano:'ピアノ風',triangle:'やわらかい音',sine:'正弦波',square:'矩形波',sawtooth:'のこぎり波'},LENS=[[4,'4'],[2,'2'],[1,'1'],[.5,'½'],[.25,'¼']];
 const $=id=>document.getElementById(id),say=t=>$('status').textContent=t;
-let lanes={m:[],a:[]},cur={t:0,tk:'m'},curLen=1,pendH=1,bpb=4,perLine=1,userRes=.5,showHz=false,inst={m:'piano',a:'piano'},ctx=null,timers=[],playing=false,gain=null,held=new Set();
+let ver=5,lanes={m:[],a:[]},cur={t:0,tk:'m'},curLen=1,pendH=1,bpb=4,perLine=1,userRes=.5,showHz=false,inst={m:'piano',a:'piano'},ctx=null,timers=[],playing=false,gain=null,held=new Set();
 for(const id of['im','ia'])for(const[v,n]of Object.entries(waves))$(id).add(new Option(n,v));
 const vn=(k,n)=>n&&k===n.name+n.h&&names.includes(n.name)&&Number.isInteger(n.h)&&n.h>=1&&n.h<=5&&Number.isInteger(n.octave)&&n.octave>=1&&n.octave<=10&&['','#','♭'].includes(n.sharp)&&['','g','p'].includes(n.soft);
 const vm=o=>!o||(typeof o==='object'&&Object.entries(o).every(([k,n])=>vn(k,n))),vb=b=>Number.isFinite(Number(b))&&Number(b)>0;
@@ -38,14 +38,14 @@ function fromV3(x){const out={m:[],a:[]};for(const k of TK){let t=0;x.units.forE
  const w=f=>x.units.map(u=>u.instruments?.[f]).find(v=>waves[v]);return{lanes:out,bpm:x.bpm,inst:{m:w('notes'),a:w('accompaniment')}}}
 function fromSteps(st){const out={m:[],a:[]},ts=[];let t=0;st.forEach(s=>{ts.push(t);t+=Number(s.beats)||1});
  for(const k of TK)st.forEach((s,i)=>{if((s.hold?.[k]&&i>0)||!has(s[k]))return;let d=Number(s.beats)||1;for(let j=i+1;j<st.length&&st[j].hold?.[k];j++)d+=Number(st[j].beats)||1;out[k].push({t:r6(ts[i]),len:d,n:s[k]})});return out}
-function load(d){for(const k of TK)lanes[k]=d.lanes[k].map(e=>({t:Number(e.t),len:Number(e.len),n:e.n})).sort((p,q)=>p.t-q.t);
+function load(d){ver=d.version===5?5:4;$('tun').value=ver;for(const k of TK)lanes[k]=d.lanes[k].map(e=>({t:Number(e.t),len:Number(e.len),n:e.n})).sort((p,q)=>p.t-q.t);
  $('bpm').value=d.bpm||110;bpb=Number(d.bpb)||4;perLine=Number(d.perLine)||1;userRes=[1,.5,.25].includes(Number(d.res))?Number(d.res):.5;showHz=!!d.showHz;inst={m:waves[d.inst?.m]?d.inst.m:'piano',a:waves[d.inst?.a]?d.inst.a:'piano'};
  $('bpb').value=bpb;$('perline').value=perLine;$('res').value=userRes;$('hz').checked=showHz;$('im').value=inst.m;$('ia').value=inst.a;cur={t:0,tk:'m'}}
 try{const s=JSON.parse(localStorage.getItem(LS)),p=JSON.parse(localStorage.getItem(PREV)),o=JSON.parse(localStorage.getItem(OLD));
  if(s&&validLanes(s.lanes))load(s);else if(p&&validSteps(p.steps))load({...p,lanes:fromSteps(p.steps)});else if(o&&validUnits(o.units))load(fromV3(o))}catch{}
-const data=()=>({version:4,bpm:Number($('bpm').value),bpb,perLine,res:userRes,showHz,inst,lanes});
+const data=()=>({version:ver,bpm:Number($('bpm').value),bpb,perLine,res:userRes,showHz,inst,lanes});
 function save(){try{localStorage.setItem(LS,JSON.stringify(data()))}catch{say('自動保存できませんでした。楽譜を保存してください。')}}
-function freq(n){return(base[n.name]+(n.sharp==='#'?1:n.sharp==='♭'?-1:0))*2**(n.octave-1)*Math.PI**(n.h-1)+(n.soft==='g'?1:n.soft==='p'?-1:0)}
+function freq(n){return(BASES[ver][n.name]+(n.sharp==='#'?1:n.sharp==='♭'?-1:0))*2**(n.octave-1)*Math.PI**(n.h-1)+(n.soft==='g'?1:n.soft==='p'?-1:0)}
 function sound(c,n,start,dur,wave,out=c.destination){const f=freq(n);if(f<=0||f>=c.sampleRate/2)return;if(wave==='piano'){piano(c,f,start,dur,out);return}
  const o=c.createOscillator(),g=c.createGain();o.type=waves[wave]?wave:'triangle';o.frequency.value=f;const at=Math.min(.015,dur/4),rl=Math.min(.06,dur/3);g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(.08,start+at);g.gain.setValueAtTime(.08,start+dur-rl);g.gain.exponentialRampToValueAtTime(.0001,start+dur);o.connect(g).connect(out);o.start(start);o.stop(start+dur)}
 // ピアノ風: 少しずれた倍音を重ね、高い倍音ほど早く減衰させる（合成音）
@@ -124,7 +124,7 @@ $('play').onclick=async()=>{stop();const bpm=Number($('bpm').value);if(!(bpm>=20
  }catch(err){say('音声を開始できませんでした。ページを再読み込みして再生してください。');console.error(err)}};
 const num=(id,f)=>{$(id).onchange=()=>{f(Math.max(1,Number($(id).value)||1));save();render()}};num('bpb',v=>bpb=v);num('perline',v=>perLine=v);
 $('res').onchange=()=>{userRes=Number($('res').value);cur.t=snap(cur.t,res());save();render()};$('hz').onchange=()=>{showHz=$('hz').checked;save();render()};
-$('bpm').onchange=save;$('im').onchange=()=>{inst.m=$('im').value;save()};$('ia').onchange=()=>{inst.a=$('ia').value;save()};
+$('tun').onchange=()=>{ver=Number($('tun').value);save();render();say('音律を '+(ver===5?'30〜55（v5）':'30〜40（v4・旧）')+' にしました。音の高さが変わります。')};$('bpm').onchange=save;$('im').onchange=()=>{inst.m=$('im').value;save()};$('ia').onchange=()=>{inst.a=$('ia').value;save()};
 $('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data(),null,2)],{type:'application/json'}));a.download='toreki-grid-score.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 $('wav').onclick=async()=>{const bpm=Number($('bpm').value);if(!(bpm>=20&&bpm<=400)){say('BPMは20〜400で指定してください。');return}
  let end=0;for(const k of TK)lanes[k].forEach(e=>end=Math.max(end,e.t+e.len));if(!end){say('音符がありません。');return}
@@ -134,8 +134,8 @@ $('wav').onclick=async()=>{const bpm=Number($('bpm').value);if(!(bpm>=20&&bpm<=4
   const buf=await oc.startRendering(),a=document.createElement('a');a.href=URL.createObjectURL(toWav(buf));a.download='toreki-music.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);say('WAVを保存しました')}
  catch(err){say('WAVを書き出せませんでした。');console.error(err)}};
 let rt=null;$('reset').onclick=()=>{const b=$('reset');if(!rt){b.textContent='もう一度押すと全消去';rt=setTimeout(()=>{rt=null;b.textContent='楽譜をリセット'},4000);return}
- clearTimeout(rt);rt=null;b.textContent='楽譜をリセット';stop();lanes={m:[],a:[]};cur={t:0,tk:'m'};save();render();say('楽譜をリセットしました。')};
+ clearTimeout(rt);rt=null;b.textContent='楽譜をリセット';stop();lanes={m:[],a:[]};cur={t:0,tk:'m'};ver=5;$('tun').value=5;save();render();say('楽譜をリセットしました（音律は最新のv5）。')};
 $('import').onclick=()=>$('file').click();
-$('file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(x.version===4&&validLanes(x.lanes))load(x);else if(x.version===4&&validSteps(x.steps))load({...x,lanes:fromSteps(x.steps)});else if(x.version===3&&validUnits(x.units))load(fromV3(x));else throw Error();stop();save();render();say('楽譜を読み込みました')}catch{say('楽譜ファイルを読み込めませんでした')}e.target.value=''};
+$('file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if((x.version===4||x.version===5)&&validLanes(x.lanes))load(x);else if(x.version===4&&validSteps(x.steps))load({...x,lanes:fromSteps(x.steps)});else if(x.version===3&&validUnits(x.units))load(fromV3(x));else throw Error();stop();save();render();say('楽譜を読み込みました（音律 '+(ver===5?'30〜55':'30〜40')+'）')}catch{say('楽譜ファイルを読み込めませんでした')}e.target.value=''};
 render();
 </script></body></html>
