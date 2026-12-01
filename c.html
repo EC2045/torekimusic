@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>md・MIDIを東暦方眼式楽譜にする</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#202b43;background:#f3f6fc}body{margin:0}main{max-width:1000px;margin:auto;padding:24px}h1{margin:12px 0}a{color:#415ac3}
+button,input,select,textarea{font:inherit}button{cursor:pointer;border:1px solid #bec8df;border-radius:8px;background:#fff;padding:8px 12px;color:#26345a}button:hover{background:#e7ecff}button.pri{background:#415ac3;border-color:#415ac3;color:#fff}
+input,select,textarea{border:1px solid #bec8df;border-radius:6px;padding:6px;background:#fff;box-sizing:border-box}textarea{width:100%;font-family:ui-monospace,monospace;font-size:14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}.toolbar label{display:flex;gap:5px;align-items:center}input[type=number]{width:70px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.cols{grid-template-columns:1fr}}
+.hint{color:#596983;line-height:1.7}code{background:#e7ecf8;border-radius:4px;padding:1px 5px}#log{white-space:pre-wrap;background:#fff;border:1px solid #dbe2f1;border-radius:8px;padding:12px;min-height:3em}
+</style></head><body><main><a href="index.html">← 東暦音楽</a>
+<h1>md・MIDIを東暦方眼式楽譜にする</h1>
+<p class="hint">記譜ガイドの書き方（例: <code>2A3#g → (B D):2 → R</code>、<code>A3:0.5</code>）で書かれたmdを、方眼式エディターで開ける楽譜ファイルにします。<code>旋律1:</code>・<code>旋律2:</code>・<code>伴奏:</code> などの見出しや行頭の名前で、旋律と伴奏に振り分けます。名前がないときは、空行やコードブロックで区切られたまとまりが2つなら、1つ目を旋律、2つ目を伴奏にします。</p>
+<div class="toolbar"><input id="file" type="file" accept=".md,.markdown,.txt,.mid,.midi,text/markdown,text/plain,audio/midi"><button id="read">読み取る</button></div>
+<div id="mdp"><label for="src">mdの内容（ファイルを選ぶか、貼り付けてください）</label><textarea id="src" rows="8"></textarea>
+<p class="hint">読み取り結果です。振り分けが違うときは、ここで直してから変換してください。</p>
+<div class="cols"><div><label for="t1">旋律1（→ 旋律）</label><textarea id="t1" rows="8"></textarea></div><div><label for="t2">旋律2（→ 伴奏）</label><textarea id="t2" rows="8"></textarea></div></div>
+</div><div id="midp" hidden><p class="hint">MIDIのトラックごとに、旋律・伴奏・使わないを選んでください。音は12平均律から、いちばん近い東暦の音に当てはめます。</p><div id="trk"></div>
+<div class="toolbar"><label>変換する小節 <input id="from" type="number" min="1" value="1"> 〜 <input id="to" type="number" min="1" value="16"></label><label>旋律の同時音数 <select id="mmax"><option value="1" selected>最高音だけ</option><option value="2">最大2音</option><option value="4">最大4音</option></select></label><label>伴奏の同時音数 <select id="amax"><option value="1">最低音だけ</option><option value="2" selected>最大2音</option><option value="4">最大4音</option></select></label></div>
+<div class="toolbar"><label>量子化 <select id="q"><option value="1">1拍</option><option value=".5" selected>½拍</option><option value=".25">¼拍</option></select></label><label><input id="h24" type="checkbox"> ハフターブ2〜4を積極的に使う（近い音を優先）</label><label><input id="split" type="checkbox"> 旋律のうち中央ド（60）より低い音を伴奏に分ける</label></div></div>
+<div class="toolbar"><label>BPM <input id="bpm" type="number" value="110" min="20" max="400"></label><label>音律 <select id="ver"><option value="4">v4: 30〜40（記譜ガイドと同じ高さ）</option><option value="5">v5: 30〜55</option></select></label><button id="go" class="pri">変換して保存</button></div>
+<div id="log" role="status"></div>
+<p class="hint">保存したファイルは、方眼式エディターの「楽譜を読み込む」で開けます。MIDIは、#・♭で最大±約50セント、ハフターブ2〜4を使うとさらに近い音に当てはめられます。音の長さは量子化の単位に丸め、次の音が始まったところで前の音を切ります。方眼式エディターで扱えるのは、ハフターブ1〜4・オクターブ1〜10までです。同じ音名・ハフターブでオクターブ違いの音は、同じマスに重ねて書き込まれます。</p>
+</main><script>
+const $=id=>document.getElementById(id),r6=v=>Math.round(v*1e6)/1e6;
+const TOK=/\(([^)]*)\)(?::(\d*\.?\d+))?|(R)(?::(\d*\.?\d+))?|(\d*)([A-F])(\d*)(#|b|♭)?(g|p)?(?::(\d*\.?\d+))?/g,NOTE=/(\d*)([A-F])(\d*)(#|b|♭)?(g|p)?/g;
+const mk=(h,nm,o,sh,so)=>({name:nm,h:h?+h:1,octave:o?+o:1,sharp:sh==='b'||sh==='♭'?'♭':sh||'',soft:so||''});
+const clean=s=>s.replace(/[`*]/g,'').replace(/^\s*(?:[-+]|\d+[.)])\s+/,'').trim();
+function parse(line){const items=[];const left=line.replace(TOK,(m,ch,cb,r,rb,h,nm,o,sh,so,nb)=>{
+  if(ch!==undefined){const ns=[];ch.replace(NOTE,(x,h2,n2,o2,s2,p2)=>{ns.push(mk(h2,n2,o2,s2,p2));return''});items.push({ns,b:cb?+cb:1})}
+  else if(r)items.push({ns:[],b:rb?+rb:1});else items.push({ns:[mk(h,nm,o,sh,so)],b:nb?+nb:1});return' '});
+ return{items,left:left.replace(/->|[\s→,|\-]/g,'')}}
+const valid=l=>{const p=parse(l);return p.items.length>0&&p.left===''};
+const LAB=/^(旋律\s*([12１２])|主旋律|メロディー?|伴奏|右手|左手|melody\s*([12])|track\s*([12]))\s*[:：]?\s*(.*)$/i;
+function extract(md){const tr={m:[],a:[]},L=[],skipped=[];let b=0;
+ for(const raw of md.split(/\r?\n/)){const s=raw.trim();if(!s||/^```/.test(s)){b++;continue}
+  let line=clean(s.replace(/^#+\s*/,'')),tk=null;const m=line.match(LAB);
+  if(m){const rest=m[5].trim();if(!rest||valid(rest)){tk=/[2２]|伴奏|左手/.test(m[1])?'a':'m';line=rest;if(!line){L.push({mk:tk});continue}}}
+  if(valid(line))L.push({line,tk,b});else if(parse(line).items.length>=2)skipped.push(line)}
+ if(L.some(e=>e.tk||e.mk)){let c='m';for(const e of L){if(e.mk||e.tk)c=e.mk||e.tk;if(e.line)tr[c].push(e.line)}}
+ else{const bs=[...new Set(L.map(e=>e.b))],two=bs.length===2;for(const e of L)tr[two&&e.b===bs[1]?'a':'m'].push(e.line)}
+ return{skipped,m:tr.m.join('\n'),a:tr.a.join('\n'),bpm:(md.match(/BPM\s*[:：=]?\s*(\d{2,3})/i)||md.match(/(\d{2,3})\s*BPM/i)||[])[1]}}
+function build(txt,tag,warn){const ev=[];let t=0;
+ txt.split(/\r?\n/).forEach((raw,i)=>{const line=clean(raw);if(!line)return;const{items,left}=parse(line);
+  if(left)warn.push(tag+' '+(i+1)+'行目: 読めない部分「'+left.slice(0,20)+'」を飛ばしました');
+  for(const it of items){if(!(it.b>0)){warn.push(tag+' '+(i+1)+'行目: 長さが0の音を飛ばしました');continue}
+   const notes={};let out=0;for(const x of it.ns){if(x.h<1||x.h>4||x.octave<1||x.octave>10){out++;continue}const k=x.name+x.h+':'+x.octave;if(notes[k]){out++;continue}notes[k]=x}
+   if(out)warn.push(tag+' '+(i+1)+'行目: 範囲外か重なった音を'+out+'個飛ばしました');
+   if(Object.keys(notes).length)ev.push({t:r6(t),len:it.b,n:notes});t+=it.b}});
+ return{ev,end:t}}
+$('read').onclick=()=>{mode='md';show();const r=extract($('src').value);$('t1').value=r.m;$('t2').value=r.a;if(r.bpm)$('bpm').value=r.bpm;
+ $('log').textContent=((r.m||r.a)?'読み取りました。旋律1 '+(r.m?r.m.split('\n').length:0)+'行、旋律2 '+(r.a?r.a.split('\n').length:0)+'行':'記譜ガイドの書き方の行が見つかりませんでした。')+(r.skipped.length?'\n\n音のように見えるのに読めなかった行が'+r.skipped.length+'行あります（音名はA〜F、オクターブの数字は音名のあと、#・bはオクターブのあとです）:\n'+r.skipped.slice(0,5).map(l=>'・'+l.slice(0,50)).join('\n'):'')};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const buf=await f.arrayBuffer();
+ if(/\.midi?$/i.test(f.name)||new TextDecoder().decode(buf.slice(0,4))==='MThd')loadMidi(buf);else{$('src').value=new TextDecoder().decode(buf);$('read').click()}};
+$('go').onclick=()=>{const bpm=Number($('bpm').value);if(!(bpm>=20&&bpm<=400)){$('log').textContent='BPMは20〜400で指定してください。';return}
+ if(mode==='mid'){saveMidi(bpm);return}
+ const warn=[],m=build($('t1').value,'旋律1',warn),a=build($('t2').value,'旋律2',warn);
+ if(!m.ev.length&&!a.ev.length){$('log').textContent='変換できる音がありませんでした。'+(warn.length?'\n'+warn.slice(0,10).join('\n'):'');return}
+ const ver=Number($('ver').value),d={version:ver,bpm,bpb:4,perLine:1,res:.5,showHz:false,inst:{m:'piano',a:'piano'},lanes:{m:m.ev,a:a.ev}};
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));link.download='toreki-grid-score.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+ $('log').textContent='保存しました（音律 '+(ver===5?'v5: 30〜55':'v4: 30〜40')+'）\n旋律: '+m.ev.length+'区画・'+m.end+'拍\n伴奏: '+a.ev.length+'区画・'+a.end+'拍'+(warn.length?'\n\n注意 '+warn.length+'件\n'+warn.slice(0,10).join('\n')+(warn.length>10?'\nほか'+(warn.length-10)+'件':''):'')};
+
+let mode='md',mid=null;const show=()=>{$('mdp').hidden=mode!=='md';$('midp').hidden=mode!=='mid'};
+const BAS={4:{A:30,B:32,C:34,D:36,E:38,F:40},5:{A:30,B:35,C:40,D:45,E:50,F:55}},esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function parseMidi(buf){const v=new DataView(buf);let p=0;const u32=()=>{const x=v.getUint32(p);p+=4;return x},u16=()=>{const x=v.getUint16(p);p+=2;return x},id=()=>{const x=String.fromCharCode(v.getUint8(p),v.getUint8(p+1),v.getUint8(p+2),v.getUint8(p+3));p+=4;return x};
+ if(id()!=='MThd')throw Error('MIDIファイルではありません');const hl=u32();u16();const nt=u16(),div=u16();p+=hl-6;if(div&0x8000)throw Error('SMPTE形式のMIDIには未対応です');
+ const tracks=[],meta={tpq:div,tracks,tempo:null,ts:null,tempos:0};
+ for(let i=0;i<nt&&p+8<=v.byteLength;i++){if(id()!=='MTrk')throw Error('トラックを読めませんでした');const len=u32(),end=Math.min(p+len,v.byteLength);let t=0,run=0,name='';const on={},notes=[];
+  const vl=()=>{let x=0,b;do{b=v.getUint8(p++);x=x*128+(b&127)}while(b&128);return x};
+  while(p<end){t+=vl();let st=v.getUint8(p);if(st<128)st=run;else{p++;if(st<0xF0)run=st}
+   if(st===0xFF){const ty=v.getUint8(p++),l=vl();if(ty===0x51&&l===3){meta.tempos++;if(meta.tempo===null)meta.tempo=(v.getUint8(p)<<16)|(v.getUint8(p+1)<<8)|v.getUint8(p+2)}else if(ty===0x58&&l>=2&&!meta.ts)meta.ts=[v.getUint8(p),2**v.getUint8(p+1)];else if(ty===0x03)name=new TextDecoder().decode(new Uint8Array(buf,p,l));p+=l}
+   else if(st===0xF0||st===0xF7)p+=vl();
+   else{const ty=st&0xF0,ch=st&15,a=v.getUint8(p++),b=(ty===0xC0||ty===0xD0)?0:v.getUint8(p++),key=ch*128+a;
+    if(ch!==9&&ty===0x90&&b>0)(on[key]=on[key]||[]).push(t);
+    else if(ch!==9&&(ty===0x80||ty===0x90)&&on[key]&&on[key].length){const s0=on[key].shift();notes.push({t:s0,d:t-s0,p:a})}}}
+  for(const k in on)for(const s0 of on[k])notes.push({t:s0,d:Math.max(t-s0,1),p:k%128});p=end;tracks.push({name,notes})}
+ return meta}
+function loadMidi(buf){try{mid=parseMidi(buf)}catch(err){$('log').textContent='MIDIを読み込めませんでした: '+(err.message||err);return}
+ const ts=mid.tracks.map((t,i)=>({i,t,n:t.notes.length,avg:t.notes.reduce((a,x)=>a+x.p,0)/(t.notes.length||1)})).filter(x=>x.n);
+ if(!ts.length){$('log').textContent='音符が見つかりませんでした。';return}
+ const bp=mid.ts?mid.ts[0]*4/mid.ts[1]:4;let endB=0;for(const t of mid.tracks)for(const n of t.notes)endB=Math.max(endB,(n.t+n.d)/mid.tpq);
+ mid.bars=Math.max(1,Math.ceil(endB/bp-1e-6));$('from').value=1;$('to').value=Math.min(16,mid.bars);
+ const order=[...ts].sort((x,y)=>y.avg-x.avg);mode='mid';show();$('ver').value='5';$('bpm').value=mid.tempo?Math.round(60e6/mid.tempo):120;
+ $('trk').innerHTML=ts.map(x=>{const ps=x.t.notes.map(n=>n.p),role=order[0]===x?'m':order[1]===x?'a':'';
+  return'<div class="toolbar"><select data-i="'+x.i+'">'+[['m','旋律'],['a','伴奏'],['','使わない']].map(([c,l])=>'<option value="'+c+'"'+(c===role?' selected':'')+'>'+l+'</option>').join('')+'</select><span>'+esc(x.t.name||'トラック'+(x.i+1))+'　'+x.n+'音　音域 '+ps.reduce((a,b)=>Math.min(a,b),999)+'〜'+ps.reduce((a,b)=>Math.max(a,b),0)+'（MIDIノート番号）</span></div>'}).join('');
+ $('log').textContent='MIDIを読み込みました（'+ts.length+'トラック）。役割を選んで「変換して保存」を押してください。音律はv5にしてあります。\n全'+mid.bars+'小節（約'+Math.round(endB*60/(mid.tempo?60e6/mid.tempo:120)/6)/10+'分）の曲です。長い曲は、初期値の1〜'+$('to').value+'小節のように、部分ごとに変換するのがおすすめです。'+(mid.tempos>1?'\nテンポ変更は最初のテンポだけ使います。':'')}
+function saveMidi(bpm){const ver=Number($('ver').value),q=Number($('q').value),B=BAS[ver],hp=$('h24').checked?6:40,lanes={m:[],a:[]},by={m:[],a:[]},cands=[];
+ for(const nm of'ABCDEF')for(let h=1;h<=4;h++)for(let o=1;o<=10;o++)for(const ac of['','#','♭'])cands.push({nm,h,o,ac,f:(B[nm]+(ac==='#'?1:ac==='♭'?-1:0))*2**(o-1)*Math.PI**(h-1),pen:(ac?10:0)+(h-1)*hp});
+ const cache={},near=pp=>cache[pp]||(cache[pp]=cands.map(c=>{const e=Math.abs(1200*Math.log2(c.f/(440*2**((pp-69)/12))));return{c,e,cost:e+c.pen}}).sort((x,y)=>x.cost-y.cost).slice(0,8));
+ document.querySelectorAll('#trk select').forEach(sel=>{if(sel.value)for(const n of mid.tracks[sel.dataset.i].notes)by[sel.value].push(n)});
+ const bpv=mid.ts?mid.ts[0]*4/mid.ts[1]:4,from=Math.max(1,Math.floor(Number($('from').value)||1)),to=Math.max(from,Math.floor(Number($('to').value)||from)),f0=(from-1)*bpv,L=(to-from+1)*bpv,mx={m:Number($('mmax').value),a:Number($('amax').value)};
+ if($('split').checked){const lo=by.m.filter(n=>n.p<60);by.m=by.m.filter(n=>n.p>=60);by.a.push(...lo)}
+ let far=0,worst=0,cut=0,drop=0,thin=0;
+ for(const k of['m','a']){const g=new Map();
+  for(const n of by[k]){const b0=n.t/mid.tpq-f0;if(b0<-1e-6||b0>=L-1e-6)continue;const s=r6(Math.round(b0/q)*q);if(s>=L-1e-6)continue;const e=r6(Math.min(L,Math.max(Math.round((b0+n.d/mid.tpq)/q)*q,s+q)));if(!g.has(s))g.set(s,[]);g.get(s).push({p:n.p,e})}
+  const ss=[...g.keys()].sort((x,y)=>x-y);
+  ss.forEach((s,i)=>{let ns=g.get(s).sort((x,y)=>x.p-y.p);if(ns.length>mx[k]){thin+=ns.length-mx[k];ns=k==='m'?ns.slice(-mx[k]):ns.slice(0,mx[k])}let len=ns.reduce((a,x)=>Math.max(a,x.e),0)-s;const nx=ss[i+1];if(nx!==undefined&&s+len>nx+1e-9){len=nx-s;cut++}
+   const notes={};for(const x of ns){const c=near(x.p).find(y=>!notes[y.c.nm+y.c.h+':'+y.c.o]);if(!c){drop++;continue}if(c.e>100){far++;worst=Math.max(worst,c.e)}notes[c.c.nm+c.c.h+':'+c.c.o]={name:c.c.nm,h:c.c.h,octave:c.c.o,sharp:c.c.ac,soft:''}}
+   if(Object.keys(notes).length)lanes[k].push({t:s,len:r6(len),n:notes})})}
+ if(!lanes.m.length&&!lanes.a.length){$('log').textContent='変換できる音がありませんでした。トラックの役割を確認してください。';return}
+ const d={version:ver,bpm,bpb:mid.ts?r6(mid.ts[0]*4/mid.ts[1]):4,perLine:1,res:q,showHz:false,inst:{m:'piano',a:'piano'},lanes};
+ const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));link.download='toreki-grid-score.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+ $('log').textContent='保存しました（音律 '+(ver===5?'v5: 30〜55':'v4: 30〜40')+'）\n'+from+'〜'+to+'小節　旋律: '+lanes.m.length+'区画 / 伴奏: '+lanes.a.length+'区画'+(thin?'\n・同時音数の制限で減らした音: '+thin+'個':'')+(cut?'\n・次の音で切った音: '+cut+'区画':'')+(far?'\n・近い音との差が100セントを超えた音: '+far+'個（最大'+Math.round(worst)+'セント）':'')+(drop?'\n・当てはめられず飛ばした音: '+drop+'個':'')}
+</script></body></html>
