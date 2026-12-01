@@ -19,7 +19,7 @@
 <p class="hint">旋律と伴奏は同じ時間軸に上下で並び、長い音ほど横に広い場所を使います（五線譜の2分音符と同じ感覚）。音を置いたら、長さボタンか − ＋ で幅を変えます。音のない場所は休みです。</p>
 <div class="toolbar"><label>基準オクターブ <input id="octave" type="number" min="1" max="10" value="4"></label><label>変化記号 <select id="sharp"><option value="">なし</option><option value="#">#</option><option value="♭">♭</option></select></label><label>ソフト <select id="soft"><option value="">なし</option><option value="g">g</option><option value="p">p</option></select></label><label>旋律の音色 <select id="im"></select></label><label>伴奏の音色 <select id="ia"></select></label></div>
 <div class="toolbar"><span>長さ（拍）</span><span id="lens"></span><label>1小節 <input id="bpb" type="number" min="1" value="4"> 拍</label><label><input id="perline" type="number" min="1" value="1"> 小節/行</label><label>目盛り <select id="res"><option value="1">1拍</option><option value=".5">½拍</option><option value=".25">¼拍</option></select></label><label><input id="hz" type="checkbox"> 周波数を表示</label></div>
-<div class="toolbar"><button id="play">▶ 再生</button><button id="stop">■ 停止</button><label>BPM <input id="bpm" type="number" value="110" min="20" max="400"></label><button id="export">楽譜を保存</button><button id="import">楽譜を読み込む</button><button id="wav">WAVで保存</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<div class="toolbar"><button id="play">▶ 再生</button><button id="stop">■ 停止</button><label>BPM <input id="bpm" type="number" value="110" min="20" max="400"></label><button id="export">楽譜を保存</button><button id="import">楽譜を読み込む</button><button id="wav">WAVで保存</button><button id="reset">楽譜をリセット</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <p id="status" role="status"></p><div class="score"><div id="grid"></div></div>
 <p class="hint"><b>キー入力</b>　←→ 前後のブロックへ / ↑↓ 旋律と伴奏を切替 / Home 先頭へ / 数字1〜4（ハフターブ）→ A〜F（音名）で音を置く（例: 2 → C で2C）/ 続けて音名だけ押すと和音 / # 変化記号 / g ソフト変化 / [ ] オクターブ / スペース 音の長さぶん進む（音がない所では選んだ長さの休み）/ Delete 消去。音を選んで長さボタンを押すと、その音の長さが変わり、次に置く音にも引き継がれます。マスのクリックでも入力でき、数字キーを押しながらクリックするとそのオクターブで置けます。ハフターブの列に置くと、実際のオクターブは基準オクターブからハフターブぶん下がります（基準4で2列目なら3、3列目なら2）。音にマウスを載せると入力表記と周波数が出ます。v3の楽譜ファイルもそのまま読み込めます。「ピアノ風」は録音ではなく合成した音です。「WAVで保存」は今のBPMと音色で書き出します。</p>
 </main><script>
@@ -133,6 +133,8 @@ $('wav').onclick=async()=>{const bpm=Number($('bpm').value);if(!(bpm>=20&&bpm<=4
   for(const k of TK)lanes[k].forEach(e=>{for(const n of Object.values(e.n))sound(oc,n,.05+e.t*sp,e.len*sp,inst[k])});
   const buf=await oc.startRendering(),a=document.createElement('a');a.href=URL.createObjectURL(toWav(buf));a.download='toreki-music.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);say('WAVを保存しました')}
  catch(err){say('WAVを書き出せませんでした。');console.error(err)}};
+let rt=null;$('reset').onclick=()=>{const b=$('reset');if(!rt){b.textContent='もう一度押すと全消去';rt=setTimeout(()=>{rt=null;b.textContent='楽譜をリセット'},4000);return}
+ clearTimeout(rt);rt=null;b.textContent='楽譜をリセット';stop();lanes={m:[],a:[]};cur={t:0,tk:'m'};save();render();say('楽譜をリセットしました。')};
 $('import').onclick=()=>$('file').click();
 $('file').onchange=async e=>{try{const x=JSON.parse(await e.target.files[0].text());if(x.version===4&&validLanes(x.lanes))load(x);else if(x.version===4&&validSteps(x.steps))load({...x,lanes:fromSteps(x.steps)});else if(x.version===3&&validUnits(x.units))load(fromV3(x));else throw Error();stop();save();render();say('楽譜を読み込みました')}catch{say('楽譜ファイルを読み込めませんでした')}e.target.value=''};
 render();
