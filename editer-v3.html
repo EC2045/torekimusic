@@ -19,14 +19,14 @@
 <p class="hint">旋律と伴奏は同じ時間軸に上下で並び、長い音ほど横に広い場所を使います（五線譜の2分音符と同じ感覚）。音を置いたら、長さボタンか − ＋ で幅を変えます。音のない場所は休みです。</p>
 <div class="toolbar"><label>基準オクターブ <input id="octave" type="number" min="1" max="10" value="4"></label><label>変化記号 <select id="sharp"><option value="">なし</option><option value="#">#</option><option value="♭">♭</option></select></label><label>ソフト <select id="soft"><option value="">なし</option><option value="g">g</option><option value="p">p</option></select></label><label>音律 <select id="tun"><option value="5">v5: 30〜55</option><option value="4">v4: 30〜40（旧）</option></select></label><label>旋律の音色 <select id="im"></select></label><label>伴奏の音色 <select id="ia"></select></label><label>伴奏の音量 <select id="bal"><option value="0">小</option><option value="1">標準</option><option value="2" selected>大</option><option value="3">最大</option></select></label><label>響き <select id="room"><option value="0">なし</option><option value="1" selected>ほんのり</option><option value="2">しっかり</option></select></label></div>
 <div class="toolbar"><span>長さ（拍）</span><span id="lens"></span><label>1小節 <input id="bpb" type="number" min="1" value="4"> 拍</label><label><input id="perline" type="number" min="1" value="1"> 小節/行</label><label>目盛り <select id="res"><option value="1">1拍</option><option value=".5">½拍</option><option value=".25">¼拍</option></select></label><label>表示 <select id="vb"><option value="4">4小節</option><option value="8" selected>8小節</option><option value="16">16小節</option><option value="9999">全部</option></select></label><label><input id="hz" type="checkbox"> 周波数を表示</label></div>
-<div class="toolbar"><button id="play">▶ 再生</button><button id="stop">■ 停止</button><label>BPM <input id="bpm" type="number" value="110" min="20" max="400"></label><button id="export">楽譜を保存</button><button id="import">楽譜を読み込む</button><label>書き出し <select id="wq"><option value="44100">高音質</option><option value="32000" selected>標準</option><option value="22050">軽い</option></select> <select id="wr"><option value="all">全部</option><option value="view">表示中の小節だけ</option></select></label><button id="wav">WAVで保存</button><button id="reset">楽譜をリセット</button><input id="file" type="file" accept=".json,application/json" hidden></div>
+<div class="toolbar"><button id="play">▶ 再生</button><button id="stop">■ 停止</button><label>BPM <input id="bpm" type="number" value="110" min="20" max="400"></label><button id="export">楽譜を保存</button><button id="import">楽譜を読み込む</button><label>書き出し <select id="wr"><option value="all">全部</option><option value="view">表示中の小節だけ</option></select></label><button id="wav">WAVで保存</button><button id="reset">楽譜をリセット</button><input id="file" type="file" accept=".json,application/json" hidden></div>
 <p id="status" role="status"></p><div class="toolbar"><button id="pv">◀ 前へ</button><span id="pg"></span><button id="nx">次へ ▶</button></div><div class="score"><div id="grid"></div></div>
-<p class="hint"><b>キー入力</b>　←→ 前後のブロックへ / ↑↓ 旋律と伴奏を切替 / Home 先頭へ / 数字1〜4（ハフターブ）→ A〜F（音名）で音を置く（例: 2 → C で2C）/ 続けて音名だけ押すと和音 / # 変化記号 / g ソフト変化 / [ ] オクターブ / スペース 音の長さぶん進む（音がない所では選んだ長さの休み）/ Delete 消去。音を選んで長さボタンを押すと、その音の長さが変わり、次に置く音にも引き継がれます。マスのクリックでも入力でき、数字キーを押しながらクリックするとそのオクターブで置けます。ハフターブの列に置くと、実際のオクターブは基準オクターブからハフターブぶん下がります（基準4で2列目なら3、3列目なら2）。同じ音名・ハフターブでもオクターブが違う音は、同じマスに重ねられます（違うオクターブでもう一度クリック、同じオクターブをもう一度クリックで消えます）。ShiftかAltを押しながらクリックすると、そのマスの音を全部消します。「伴奏の音量」は、旋律との音量のバランスです。低い音は小さなスピーカーでは聞こえにくいので、低い音ほど倍音を増やして聞こえやすくしています。「響き」は、音が鳴り終わったあとの余韻と、部屋の反響を足します（再生とWAV保存に効きます）。音にマウスを載せると入力表記と周波数が出ます。楽譜には版があり、v5はA〜Fが30・35・40・45・50・55、v4以前（v3の楽譜を含む）は30・32・34・36・38・40で鳴ります。読み込んだ楽譜は、その版の音律のままです。「ピアノ風」は録音ではなく合成した音です。「WAVで保存」は今のBPMと音色で書き出します。</p>
+<p class="hint"><b>キー入力</b>　←→ 前後のブロックへ / ↑↓ 旋律と伴奏を切替 / Home 先頭へ / 数字1〜4（ハフターブ）→ A〜F（音名）で音を置く（例: 2 → C で2C）/ 続けて音名だけ押すと和音 / # 変化記号 / g ソフト変化 / [ ] オクターブ / スペース 音の長さぶん進む（音がない所では選んだ長さの休み）/ Delete 消去。音を選んで長さボタンを押すと、その音の長さが変わり、次に置く音にも引き継がれます。マスのクリックでも入力でき、数字キーを押しながらクリックするとそのオクターブで置けます。ハフターブの列に置くと、実際のオクターブは基準オクターブからハフターブぶん下がります（基準4で2列目なら3、3列目なら2）。同じ音名・ハフターブでもオクターブが違う音は、同じマスに重ねられます（違うオクターブでもう一度クリック、同じオクターブをもう一度クリックで消えます）。ShiftかAltを押しながらクリックすると、そのマスの音を全部消します。ピアノの録音は、Salamander Grand Piano V3（Alexander Holm、CC BY 3.0、Tone.js配布のMP3）です。このファイルと同じ場所の assets/piano-v2 に録音があるときだけ使い、見つからないときは合成音で鳴らします。「伴奏の音量」は、旋律との音量のバランスです。低い音は小さなスピーカーでは聞こえにくいので、低い音ほど倍音を増やして聞こえやすくしています。「響き」は、音が鳴り終わったあとの余韻と、部屋の反響を足します（再生とWAV保存に効きます）。音にマウスを載せると入力表記と周波数が出ます。楽譜には版があり、v5はA〜Fが30・35・40・45・50・55、v4以前（v3の楽譜を含む）は30・32・34・36・38・40で鳴ります。読み込んだ楽譜は、その版の音律のままです。「ピアノ風」は録音ではなく合成した音です。「WAVで保存」は今のBPMと音色で書き出します。</p>
 </main><script>
 const names=['F','E','D','C','B','A'],BASES={4:{A:30,B:32,C:34,D:36,E:38,F:40},5:{A:30,B:35,C:40,D:45,E:50,F:55}},TK=['m','a'],TL={m:'旋律',a:'伴奏'},LS='torekimusic-grid-v4b',PREV='torekimusic-grid-v4',OLD='torekimusic-grid-v3',W=140,EPS=1e-6;
-const waves={piano:'ピアノ風',triangle:'やわらかい音',sine:'正弦波',square:'矩形波',sawtooth:'のこぎり波'},LENS=[[4,'4'],[2,'2'],[1,'1'],[.5,'½'],[.25,'¼']];
+const waves={piano:'ピアノ（実録音）',triangle:'やわらかい音',sine:'正弦波',square:'矩形波',sawtooth:'のこぎり波'},LENS=[[4,'4'],[2,'2'],[1,'1'],[.5,'½'],[.25,'¼']];
 const $=id=>document.getElementById(id),say=t=>$('status').textContent=t;
-const RING=[0,.25,.6],WET=[0,.25,.5],BAL=[.7,1,1.4,2];let bal=2,room=1,raf=0,vs=0,viewBars=8,follow=true,ver=5,lanes={m:[],a:[]},cur={t:0,tk:'m'},curLen=1,pendH=1,bpb=4,perLine=1,userRes=.5,showHz=false,inst={m:'piano',a:'piano'},ctx=null,timers=[],playing=false,gain=null,held=new Set();
+const VOL=.45,RING=[0,.25,.6],WET=[0,.25,.5],BAL=[.7,1,1.4,2];let bal=2,room=1,raf=0,vs=0,viewBars=8,follow=true,ver=5,lanes={m:[],a:[]},cur={t:0,tk:'m'},curLen=1,pendH=1,bpb=4,perLine=1,userRes=.5,showHz=false,inst={m:'piano',a:'piano'},ctx=null,timers=[],playing=false,gain=null,held=new Set();
 for(const id of['im','ia'])for(const[v,n]of Object.entries(waves))$(id).add(new Option(n,v));
 const vn=(k,n)=>n&&(k===n.name+n.h||k===n.name+n.h+':'+n.octave)&&names.includes(n.name)&&Number.isInteger(n.h)&&n.h>=1&&n.h<=5&&Number.isInteger(n.octave)&&n.octave>=1&&n.octave<=10&&['','#','♭'].includes(n.sharp)&&['','g','p'].includes(n.soft);
 const vm=o=>!o||(typeof o==='object'&&Object.entries(o).every(([k,n])=>vn(k,n))),vb=b=>Number.isFinite(Number(b))&&Number(b)>0;
@@ -48,25 +48,38 @@ $('res').value=userRes;$('bpb').value=bpb;$('perline').value=perLine;$('hz').che
 const data=()=>({version:ver,room,bal,bpm:Number($('bpm').value),bpb,perLine,res:userRes,showHz,inst,lanes});
 function save(){try{localStorage.setItem(LS,JSON.stringify(data()))}catch{say('自動保存できませんでした。楽譜を保存してください。')}}
 function freq(n){return(BASES[ver][n.name]+(n.sharp==='#'?1:n.sharp==='♭'?-1:0))*2**(n.octave-1)*Math.PI**(n.h-1)+(n.soft==='g'?1:n.soft==='p'?-1:0)}
-function sound(c,n,start,dur,wave,out=c.destination){const f=freq(n);if(f<=0||f>=c.sampleRate/2)return;if(wave==='piano'){piano(c,f,start,dur,out);return}
+const PD=[["A0",26.99097,1.0924],["C1",32.09615,1.0941],["Ds1",38.68247,0.9532],["Fs1",45.93728,0.9967],["A1",54.76362,1.0643],["C2",65.00041,1.032],["Ds2",77.2934,0.9244],["Fs2",92.21049,0.8577],["A2",109.64826,1.2948],["C3",130.30786,1.0599],["Ds3",155.40404,1.0814],["Fs3",184.24458,1.3228],["A3",220.08214,1.6535],["C4",261.36165,1.0386],["Ds4",311.3298,1.3585],["Fs4",369.36746,1.3719],["A4",440.34175,1.2213],["C5",524.10839,1.3335],["Ds5",623.44926,1.6278],["Fs5",741.97535,1.2804],["A5",883.62687,2.1428],["C6",1051.72738,2.2],["Ds6",1249.15513,1.556],["Fs6",1490.31096,2.2],["A6",1771.31819,2.2],["C7",2121.60987,2.2],["Ds7",2516.54318,2.2],["Fs7",3012.11404,2.2],["A7",3599.92332,2.2],["C8",4276.57421,2.2]],PB=new WeakMap(),CREDIT='Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Tone.js MP3 distribution. Repitched and level-adjusted.';
+function sampleFor(f){let b,d=1e9;for(const q of PD){const g=Math.abs(Math.log(f/q[1]));if(g<d){d=g;b=q}}return d<=Math.log(1.5)?b:null}
+async function loadPiano(c,fs){const m=PB.get(c)||new Map;PB.set(c,m);const ks=new Set();for(const f of fs){const q=sampleFor(f);if(q)ks.add(q[0])}
+ await Promise.all([...ks].filter(k=>!m.has(k)).map(async k=>{try{const r=await fetch('./assets/piano-v2/'+k+'.mp3');if(!r.ok)throw 0;m.set(k,await c.decodeAudioData(await r.arrayBuffer()))}catch{m.set(k,null)}}));
+ return[...ks].filter(k=>!m.get(k)).length}
+function sample(c,f,q,buf,start,dur,out,count){dur+=RING[room];const rate=f/q[1],noteOff=start+dur,end=Math.min(noteOff+Math.min(.19,.07+dur*.3),start+buf.duration/rate),fade=Math.min(end,noteOff),gain=VOL/Math.max(Math.sqrt(count),count/3)*q[2];
+ const s=c.createBufferSource(),g=c.createGain();s.buffer=buf;s.playbackRate.setValueAtTime(rate,start);
+ g.gain.setValueAtTime(0,start);g.gain.linearRampToValueAtTime(gain,Math.min(fade,start+.002));g.gain.setValueAtTime(gain,fade);if(end>fade)g.gain.linearRampToValueAtTime(0,end);
+ s.connect(g);g.connect(out);s.start(start);s.stop(end)}
+function sound(c,n,start,dur,wave,out=c.destination,count=1){const f=freq(n);if(f<=0||f>=c.sampleRate/2)return;
+ if(wave==='piano'){const q=sampleFor(f),b=q&&PB.get(c)&&PB.get(c).get(q[0]);if(b)sample(c,f,q,b,start,dur,out,count);else piano(c,f,start,dur,out,count);return}
  const o=c.createOscillator(),g=c.createGain();o.type=waves[wave]?wave:'triangle';o.frequency.value=f;const at=Math.min(.015,dur/4),rl=Math.min(.06,dur/3);g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(.08,start+at);g.gain.setValueAtTime(.08,start+dur-rl);g.gain.exponentialRampToValueAtTime(.0001,start+dur);o.connect(g).connect(out);o.start(start);o.stop(start+dur)}
 // ピアノ風: 少しずれた倍音を重ね、高い倍音ほど早く減衰させる（合成音）
-function piano(c,f,start,dur,out){dur+=RING[room];const at=Math.min(.004,dur/4),rl=Math.min(.12,dur/2),tau=Math.max(.6,Math.min(3,2.2*Math.pow(260/f,.35)))/6,top=c.sampleRate/2-1000,low=f<300,pk=.12*Math.min(2.2,Math.max(1,Math.pow(260/f,.5)));
+function piano(c,f,start,dur,out,count=1){dur+=RING[room];const at=Math.min(.004,dur/4),rl=Math.min(.12,dur/2),tau=Math.max(.6,Math.min(3,2.2*Math.pow(260/f,.35)))/6,top=c.sampleRate/2-1000,low=f<300,pk=.12/Math.max(Math.sqrt(count),count/3)*Math.min(2.2,Math.max(1,Math.pow(260/f,.5)));
  const o=c.createOscillator(),g=c.createGain(),lp=c.createBiquadFilter(),key=low?'_pl':'_pw';
  o.setPeriodicWave(c[key]||(c[key]=c.createPeriodicWave(new Float32Array(low?24:8),new Float32Array(low?Array.from({length:24},(_,k)=>k?1/Math.pow(k,.8):0):[0,1,.5,.33,.22,.15,.1,.07]))));o.frequency.value=f;
  lp.type='lowpass';lp.Q.value=.5;lp.frequency.setValueAtTime(Math.min(Math.max(f*9,3000),12000,top),start);lp.frequency.setTargetAtTime(Math.min(Math.max(f*2.2,low?1600:900),12000,top),start+at,tau/3);
  g.gain.setValueAtTime(.0001,start);g.gain.linearRampToValueAtTime(pk,start+at);g.gain.setTargetAtTime(.0001,start+at,tau);
  g.gain.setValueAtTime(Math.max(.0001,pk*Math.exp(-(dur-at)/tau)),start+dur);g.gain.exponentialRampToValueAtTime(.0001,start+dur+rl);
  o.connect(lp).connect(g).connect(out);o.start(start);o.stop(start+dur+rl+.02)}
-function toWav(buf){const d=buf.getChannelData(0),n=d.length,sr=buf.sampleRate;let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));
- const g=pk>0?.9/pk:1,b=new DataView(new ArrayBuffer(44+n*2)),w=(o,t)=>[...t].forEach((ch,i)=>b.setUint8(o+i,ch.charCodeAt(0)));
- w(0,'RIFF');b.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);w(36,'data');b.setUint32(40,n*2,true);
- for(let i=0;i<n;i++)b.setInt16(44+i*2,Math.max(-1,Math.min(1,d[i]*g))*32767,true);return new Blob([b],{type:'audio/wav'})}
-function master(c,w){const g=c.createGain(),cp=c.createDynamicsCompressor();cp.threshold.value=-18;cp.knee.value=12;cp.ratio.value=4;cp.attack.value=.01;cp.release.value=.2;g.connect(cp);cp.connect(c.destination);if(w>0){const n=Math.floor(c.sampleRate*1.8),b=c.createBuffer(2,n,c.sampleRate);
- for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/c.sampleRate/.4)}
- const cv=c.createConvolver(),wg=c.createGain();cv.buffer=b;wg.gain.value=w;g.connect(cv);cv.connect(wg);wg.connect(cp);g._wg=wg}return g}
+function toWav(buf,credit){const d=buf.getChannelData(0),n=d.length,sr=buf.sampleRate;let pk=0;for(let i=0;i<n;i++)pk=Math.max(pk,Math.abs(d[i]));if(!(pk>.001))throw Error('音が出ませんでした');
+ const g=.9/pk,cb=credit?new TextEncoder().encode(credit+'\0'):new Uint8Array(),pad=cb.length%2,lb=cb.length?8+4+8+cb.length+pad:0,b=new DataView(new ArrayBuffer(44+lb+n*2)),w=(o,t)=>[...t].forEach((ch,i)=>b.setUint8(o+i,ch.charCodeAt(0)));
+ w(0,'RIFF');b.setUint32(4,36+lb+n*2,true);w(8,'WAVEfmt ');b.setUint32(16,16,true);b.setUint16(20,1,true);b.setUint16(22,1,true);b.setUint32(24,sr,true);b.setUint32(28,sr*2,true);b.setUint16(32,2,true);b.setUint16(34,16,true);
+ let o=36;if(lb){w(o,'LIST');b.setUint32(o+4,lb-8,true);w(o+8,'INFO');w(o+12,'ICMT');b.setUint32(o+16,cb.length,true);cb.forEach((v,i)=>b.setUint8(o+20+i,v));o+=lb}
+ w(o,'data');b.setUint32(o+4,n*2,true);for(let i=0;i<n;i++)b.setInt16(o+8+i*2,Math.max(-1,Math.min(1,d[i]*g))*32767,true);return new Blob([b],{type:'audio/wav'})}
+function master(c,w,guard){const g=c.createGain();let end=c.destination;
+ if(guard){const sh=c.createWaveShaper(),cu=new Float32Array(2049);for(let i=0;i<2049;i++){const x=Math.abs(i/1024-1),y=x<=.6?x:.6+.4*Math.tanh((x-.6)/.4);cu[i]=i<1024?-y:y}sh.curve=cu;sh.connect(c.destination);end=sh}
+ g.connect(end);
+ if(w>0){const n=Math.floor(c.sampleRate*1.5),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/c.sampleRate/.35);
+  const cv=c.createConvolver(),wg=c.createGain();cv.buffer=b;wg.gain.value=w;g.connect(cv);cv.connect(wg);wg.connect(end);g._wg=wg}return g}
 function ensureAudio(){if(!ctx||ctx.state==='closed')ctx=new(window.AudioContext||window.webkitAudioContext)();return ctx}
-async function preview(n,w){const a=ensureAudio();if(a.state!=='running')await a.resume();if(ctx===a)sound(ctx,n,a.currentTime+.01,.3,w)}
+async function preview(n,w){const a=ensureAudio();if(a.state!=='running')await a.resume();if(w==='piano')await loadPiano(a,[freq(n)]);if(ctx===a)sound(ctx,n,a.currentTime+.01,.3,w)}
 const evCover=(k,t)=>lanes[k].find(e=>e.t<=t+EPS&&t<e.t+e.len-EPS),nextStart=(k,t)=>{const x=lanes[k].find(e=>e.t>t+EPS);return x?x.t:Infinity};
 const autoRes=()=>{for(const r of[1,.5,.25])if(TK.every(k=>lanes[k].every(e=>[e.t,e.len].every(v=>Math.abs(v/r-Math.round(v/r))<EPS))))return r;return .25};
 const res=()=>Math.min(userRes,autoRes()),snap=(t,R)=>r6(Math.round(t/R)*R),fl=v=>Math.round(v*100)/100,fmtHz=f=>f<1000?f.toFixed(1):f.toFixed(0);
@@ -126,9 +139,10 @@ function stop(){playing=false;cancelAnimationFrame(raf);timers.forEach(clearTime
 $('stop').onclick=stop;
 $('play').onclick=async()=>{stop();const bpm=Number($('bpm').value);if(!(bpm>=20&&bpm<=400)){say('BPMは20〜400で指定してください。');return}
  try{const a=ensureAudio();if(a.state!=='running')await a.resume();if(a.state!=='running')throw Error('Audio context unavailable');
-  playing=true;gain=master(a,WET[room]);const bus={m:gain,a:a.createGain()};bus.a.gain.value=BAL[bal];bus.a.connect(gain);const o=a.currentTime+.1,sp=60/bpm,span=()=>Math.ceil(viewBars/perLine)*perLine;
+  if(inst.m==='piano'||inst.a==='piano'){const fq=[];for(const k of TK)for(const e of lanes[k])for(const n of Object.values(e.n))fq.push(freq(n));say('ピアノ音源を準備中…');const miss=await loadPiano(a,fq);if(miss)say('ピアノの録音を'+miss+'個読み込めなかったので、その音は合成音で鳴らします。');}
+  playing=true;gain=master(a,WET[room],true);const bus={m:gain,a:a.createGain()};bus.a.gain.value=BAL[bal];bus.a.connect(gain);const o=a.currentTime+.1,sp=60/bpm,span=()=>Math.ceil(viewBars/perLine)*perLine;
   const ev=[];for(const k of TK)lanes[k].forEach((e,i)=>ev.push({k,i,e}));ev.sort((x,y)=>x.e.t-y.e.t);let total=0,ptr=0;for(const x of ev)total=Math.max(total,x.e.t+x.e.len);
-  const tick=()=>{if(!playing)return;const lim=a.currentTime-o+1.5;while(ptr<ev.length&&ev[ptr].e.t*sp<lim){const x=ev[ptr++];for(const n of Object.values(x.e.n))sound(a,n,o+x.e.t*sp,x.e.len*sp,inst[x.k],bus[x.k])}};
+  const tick=()=>{if(!playing)return;const lim=a.currentTime-o+1.5;while(ptr<ev.length&&ev[ptr].e.t*sp<lim){const x=ev[ptr++];for(const n of Object.values(x.e.n))sound(a,n,o+x.e.t*sp,x.e.len*sp,inst[x.k],bus[x.k],Object.keys(x.e.n).length)}};
   tick();timers.push(setInterval(tick,100));
   const act={m:null,a:null},cls=(x,on)=>{if(x)document.querySelectorAll('.ev[data-k="'+x.k+'"][data-i="'+x.i+'"] .cell.sel').forEach(c=>c.classList.toggle('playing',on))};
   const frame=()=>{if(!playing)return;const tb=(a.currentTime-o)/sp;
@@ -147,12 +161,14 @@ $('wav').onclick=async()=>{const bpm=Number($('bpm').value);if(!(bpm>=20&&bpm<=4
  const span=Math.ceil(viewBars/perLine)*perLine,part=$('wr').value==='view',t0=part?vs*bpb:0,t1=part?(vs+span)*bpb:Infinity,sel={};let end=0;
  for(const k of TK){sel[k]=lanes[k].filter(e=>e.t>=t0-EPS&&e.t<t1-EPS);for(const e of sel[k])end=Math.max(end,Math.min(e.t+e.len,t1)-t0)}
  if(!end){say('音符がありません。');return}
- const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,sr=Number($('wq').value),sp=60/bpm,tm=performance.now(),secs=()=>Math.round((performance.now()-tm)/1000);
- try{say('WAVを書き出しています…');const oc=new OC(1,Math.ceil((end*sp+2.5)*sr),sr),mg=master(oc,WET[room]),mb={m:mg,a:oc.createGain()};mb.a.gain.value=BAL[bal];mb.a.connect(mg);
-  for(const k of TK)for(const e of sel[k])for(const n of Object.values(e.n))sound(oc,n,.05+(e.t-t0)*sp,e.len*sp,inst[k],mb[k]);
-  const len=oc.length/sr;try{for(let q=5;q<len-1;q+=5)oc.suspend(q).then(()=>{say('WAVを書き出しています… '+Math.round(q/len*100)+'%（'+secs()+'秒経過）');return new Promise(r=>setTimeout(r,0))}).then(()=>oc.resume()).catch(()=>{})}catch{}
-  const buf=await oc.startRendering(),a=document.createElement('a');a.href=URL.createObjectURL(toWav(buf));a.download='toreki-music.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);say('WAVを保存しました（'+secs()+'秒かかりました）')}
- catch(err){say('WAVを書き出せませんでした。');console.error(err)}};
+ const OC=window.OfflineAudioContext||window.webkitOfflineAudioContext,sr=44100,sp=60/bpm,tm=performance.now(),secs=()=>Math.round((performance.now()-tm)/1000);
+ try{const oc=new OC(2,Math.ceil((end*sp+2.5)*sr),sr);let used=false;
+  if(inst.m==='piano'||inst.a==='piano'){const fq=[];for(const k of TK)for(const e of sel[k])for(const n of Object.values(e.n))fq.push(freq(n));say('ピアノ音源を準備中…');const miss=await loadPiano(oc,fq);used=miss<new Set(fq.map(f=>(sampleFor(f)||[''])[0])).size}
+  say('WAVを書き出しています…（長い曲は時間がかかります）');
+  const mg=master(oc,WET[room],false),mb={m:mg,a:oc.createGain()};mb.a.gain.value=BAL[bal];mb.a.connect(mg);
+  for(const k of TK)for(const e of sel[k]){const c=Object.keys(e.n).length;for(const n of Object.values(e.n))sound(oc,n,.05+(e.t-t0)*sp,e.len*sp,inst[k],mb[k],c)}
+  const buf=await oc.startRendering(),a=document.createElement('a');a.href=URL.createObjectURL(toWav(buf,used?CREDIT:''));a.download='toreki-music.wav';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);say('WAVを保存しました（'+secs()+'秒かかりました）')}
+ catch(err){say('WAVを書き出せませんでした: '+(err&&err.message||err));console.error(err)}};
 let rt=null;$('reset').onclick=()=>{const b=$('reset');if(!rt){b.textContent='もう一度押すと全消去';rt=setTimeout(()=>{rt=null;b.textContent='楽譜をリセット'},4000);return}
  clearTimeout(rt);rt=null;b.textContent='楽譜をリセット';stop();lanes={m:[],a:[]};cur={t:0,tk:'m'};ver=5;$('tun').value=5;save();render();say('楽譜をリセットしました（音律は最新のv5）。')};
 $('import').onclick=()=>$('file').click();
