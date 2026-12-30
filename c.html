@@ -100,4 +100,5 @@ function saveMidi(bpm){const ver=Number($('ver').value),q=Number($('q').value),B
  const d={version:ver,bpm,bpb:mid.ts?r6(mid.ts[0]*4/mid.ts[1]):4,perLine:1,res:q,showHz:false,inst:{m:'piano',a:'piano'},lanes};
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));link.download='toreki-grid-score.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),2000);
  $('log').textContent='保存しました（音律 '+(ver===5?'v5: 30〜55':'v4: 30〜40')+'）\n'+from+'〜'+to+'小節　旋律: '+lanes.m.length+'区画 / 伴奏: '+lanes.a.length+'区画'+(thin?'\n・同時音数の制限で減らした音: '+thin+'個':'')+(cut?'\n・次の音で切った音: '+cut+'区画':'')+(far?'\n・近い音との差が100セントを超えた音: '+far+'個（最大'+Math.round(worst)+'セント）':'')+(drop?'\n・当てはめられず飛ばした音: '+drop+'個':'')}
-</script></body></html>
+</script><script defer src="i18n.js?v=20261230-locales" data-site="torekimusic" data-language-target="main"></script>
+</body></html>
